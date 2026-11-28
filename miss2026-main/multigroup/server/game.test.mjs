@@ -5,11 +5,15 @@ import {enterGame,gameView,castVote,adminGameView,advanceRound,publishFinal,setV
 const fixture=()=>({rooms:{miss2027:{gameId:"g1",connectionsOpen:true,votesOpen:true,tour:1,adminSelections:{}}},events:{miss2027:{registration:{groups:{a:{name:"A",members:{u1:{pseudo:"X"},u2:{pseudo:"Y"}}},b:{name:"B",members:{u3:{pseudo:"X"}}}},membership:{u1:"a",u2:"a",u3:"b"}}}}});
 const ballot={uid:"u1",gameId:"g1",tour:1,selection:Array.from({length:12},(_,i)=>i+1),favorite:1,now:2};
 const enter=(root,uid)=>enterGame(root,{uid,now:1}).state;
-test("entry requires membership and initial opening; registered entrants can reconnect when closed",()=>{
+test("entry requires membership and opening; final show stays accessible to registered entrants",()=>{
  const r=fixture();assert.equal(enterGame(r,{uid:"stranger",now:1}).code,"not_registered");
  let entered=enter(r,"u1");entered.rooms.miss2027.connectionsOpen=false;
  assert.equal(enterGame(entered,{uid:"u2",now:1}).code,"public_closed");
+ assert.equal(enterGame(entered,{uid:"u1",now:1}).code,"public_closed");
+ assert.equal(gameView(entered,"u1").result.connectionsOpen,false);
+ entered.rooms.miss2027.finaleStarted=true;
  assert.equal(enterGame(entered,{uid:"u1",now:1}).result.group.id,"a");
+ assert.equal(enterGame(entered,{uid:"u2",now:1}).code,"public_closed");
 });
 test("vote is validated and immutable, with idempotent retry",()=>{
  const r=enter(fixture(),"u1");
@@ -123,13 +127,18 @@ test("admin group directory contains public and private rooms without credential
  assert.equal(JSON.stringify(view.groups).includes("secret"),false);
 });
 
-test("reset returns all registered entrants to lobby; closing controls alone never ejects current entrants",()=>{
+test("connection closure preserves ballots and memberships; reset clears entry only",()=>{
  let r=enter(enter(enter(fixture(),"u1"),"u2"),"u3");
  r=castVote(r,ballot).state;
  r=setConnectionOpening(r,{gameId:"g1",open:false}).state;
  assert.equal(gameView(r,"u1").result.ownVote.tour1.length,12);
  assert.equal(gameView(r,"u2").result.gameId,"g1");
- assert.equal(enterGame(r,{uid:"u1",now:2}).result.gameId,"g1");
+ assert.equal(enterGame(r,{uid:"u1",now:2}).code,"public_closed");
+ assert.equal(gameView(r,"u1").result.connectionsOpen,false);
+ const reopened=setConnectionOpening(r,{gameId:"g1",open:true}).state;
+ assert.equal(enterGame(reopened,{uid:"u1",now:3}).result.gameId,"g1");
+ assert.deepEqual(gameView(reopened,"u1").result.ownVote.tour1,ballot.selection);
+ assert.deepEqual(reopened.events,r.events);
  const registration=structuredClone(r.events.miss2027.registration);
  const fresh=resetContest(r,"game","g2").state;
  assert.equal(verifyReset(fresh,"game","g2"),true);

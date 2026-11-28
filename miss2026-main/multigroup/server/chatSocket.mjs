@@ -1,3 +1,4 @@
+import {safetyCuts} from "./safetyCuts.mjs";
 import {WebSocketServer,WebSocket} from "ws";
 import {chatView} from "./chat.mjs";
 import {chatFrame} from "../../src/chatFrame.mjs";
@@ -17,6 +18,7 @@ export function attachChatSocket(server,{origin,auth,rootRef,adminUid,isReady,al
  }
  function publish(ws,s){
   if(!loaded||ws.readyState!==WebSocket.OPEN)return;
+  if(safetyCuts(root).chat)return close(ws,1008);
   if(!isReady()||(!s.admin&&!allowChatRead()))return close(ws,1013);
   // Existing access control filters private warnings and reports separately for each identity.
   const v=chatView(root,{uid:s.uid,admin:s.admin,groupId:s.groupId});

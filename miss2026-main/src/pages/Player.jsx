@@ -126,7 +126,7 @@ export default function Player({ user, setUser, demo = false, demoDraftStores = 
 
   // Sélection pour tour 1 & 2
   const handleClickMiss = (id) => {
-    if (!votesOpen || hasVotedThisTour || tour === 3 || loadedDraftKey!==draftKey) return;
+    if (!votesOpen || hasVotedThisTour || votePending || tour === 3 || loadedDraftKey!==draftKey) return;
     const next=selection.includes(id)?selection.filter(x=>x!==id):selection.length<maxSelect?[...selection,id]:selection;
     writeSaved(getDraftStorage(),draftKey,next);
     setSelection(next);
@@ -171,7 +171,7 @@ export default function Player({ user, setUser, demo = false, demoDraftStores = 
         goWaiting();
       } catch (error) {
         console.error("Échec enregistrement du vote :", error);
-        setVoteFeedback(`Vote non enregistré (${error?.code || "erreur inconnue"}) : ${error?.message || "Réessaie ou contacte l’administrateur."}`);
+        setVoteFeedback(error?.code==="vote_unconfirmed"?error.message:`Vote non confirmé : ${error?.message || "Réessaie ou contacte l’administrateur."}`);
       } finally {
         setVotePending(false);
       }
@@ -205,7 +205,7 @@ export default function Player({ user, setUser, demo = false, demoDraftStores = 
       goWaiting();
     } catch (error) {
       console.error("Échec enregistrement du vote :", error);
-        alert(`Vote non enregistré (${error?.code || "erreur inconnue"}). ${error?.message || "Réessaie ou contacte l’administrateur."}`);
+        setVoteFeedback(error?.message || "Vote non confirmé. Réessaie.");
     }finally{setVotePending(false);}
   };
 
@@ -476,7 +476,7 @@ export default function Player({ user, setUser, demo = false, demoDraftStores = 
                   if(newRank>=1&&newRank<=5)updated[miss.id]=newRank;
                   writeSaved(getDraftStorage(),draftKey,updated);setRanking(updated);
                 }}
-                disabled={!votesOpen || hasVotedThisTour}
+                disabled={!votesOpen || hasVotedThisTour || votePending}
                 style={{
                   width: "100%",
                   padding: 6,

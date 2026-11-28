@@ -28,26 +28,30 @@ export default function GameSession({user,setUser,waiting}){
  const [showGroup,setShowGroup]=useState(null);
  const serial=useRef(0),alive=useRef(false),missing=useRef(0);
  const leave=()=>{try{sessionStorage.setItem("miss_manual_exit",user.uid);}catch{}setUser(null);navigate("/login",{replace:true});};
+ const gameLive=useRef(false),confirmed=useRef(null);
+ function receive(data){
+   if(!data.group?.id){setFailure("Vérification de ton inscription en cours…");return;}
+   if(data.group.id!==user.groupId){setUser(old=>({...old,groupId:data.group.id,groupName:data.group.name}));return;}
+   missing.current=0;
+   if(data.gameId!==user.gameId){confirmed.current=null;setView(null);setShowGroup(null);setUser(old=>({...old,gameId:data.gameId}));return;}
+   const ack=confirmed.current;
+   if(ack?.gameId===data.gameId&&ack.uid===user.uid)data={...data,ownVote:{...data.ownVote,...ack.votes}};
+   setView(data);setFailure("");
+ }
  async function refresh(){
    const seq=++serial.current;
    try{
      const data=await request("/game/state");
      if(!alive.current||seq!==serial.current)return;
-     if(!data.group?.id){setFailure("Vérification de ton inscription en cours…");return;}
-     if(data.group.id!==user.groupId){setUser(old=>({...old,groupId:data.group.id,groupName:data.group.name}));return;}
-     missing.current=0;
-     if(data.gameId!==user.gameId){setView(null);setShowGroup(null);setUser(old=>({...old,gameId:data.gameId}));return;}
-     setView(data);setFailure("");
+     receive(data);
    }catch(e){
      if(!alive.current||seq!==serial.current)return;
      if(e.code==="lobby_required"){
-       // The fresh authenticated server read confirms membership still exists,
-       // but the player has no entry authorization for this game. No logout.
        setView(null);setUser(null);navigate("/login",{replace:true});return;
      }
      if(e.code==="player_removed"){setView(null);setFailure(e.message);return;}
      if(e.code==="not_registered"){
-       if(++missing.current>=2){setFailure("Inscription introuvable après vérification. Réessaie ou retourne volontairement à l’accueil.");}
+       if(++missing.current>=2)setFailure("Inscription introuvable après vérification. Réessaie ou retourne volontairement à l’accueil.");
        else setFailure("Vérification de ton inscription en cours…");
        return;
      }
@@ -55,20 +59,62 @@ export default function GameSession({user,setUser,waiting}){
    }
  }
  useEffect(()=>{
-   alive.current=true;missing.current=0;setView(null);setFailure("");void refresh();
-   const timer=setInterval(()=>{if(document.visibilityState!=="hidden")void refresh();},20000);
-   const visible=()=>{if(document.visibilityState==="visible")void refresh();};
+   alive.current=true;missing.current=0;setView(null);setFailure("");gameLive.current=false;
+   let active=true,socket=null,connecting=false,handshake=null,retryTimer=null,pollTimer=null,polling=false,attempt=0;
+   const enabled=import.meta.env.VITE_TEST_GAME_WEBSOCKET==="true"&&window.location.origin==="https://miss2027-test.onrender.com";
+   const clearHandshake=()=>{clearTimeout(handshake);handshake=null;};
+   async function poll(){
+     if(!active||polling||gameLive.current||document.visibilityState==="hidden")return;
+     polling=true;try{await refresh();}finally{polling=false;}
+   }
+   function schedulePoll(){
+     if(!active||gameLive.current||pollTimer!==null)return;
+     pollTimer=setTimeout(async()=>{pollTimer=null;await poll();schedulePoll();},20000+Math.random()*10000);
+   }
+   function retrySocket(){
+     if(!active||!enabled||retryTimer!==null||socket||connecting)return;
+     retryTimer=setTimeout(()=>{retryTimer=null;void connect();},Math.min(90000,2000*2**Math.min(attempt++,6))+Math.random()*8000);
+   }
+   async function connect(){
+     if(!active||!enabled||socket||connecting||document.visibilityState==="hidden")return;
+     connecting=true;
+     try{
+       const current=auth.currentUser;if(!current||current.uid!==user.uid)throw Error("session_changed");
+       const token=await current.getIdToken();
+       if(!active||socket||auth.currentUser?.uid!==user.uid)return;
+       const ws=new WebSocket("wss://miss2027-test-api.onrender.com/game/live");socket=ws;
+       handshake=setTimeout(()=>{if(socket===ws&&!gameLive.current)ws.close();},15000);
+       ws.onopen=()=>{if(active&&socket===ws)ws.send(JSON.stringify({type:"subscribe",token}));};
+       ws.onmessage=event=>{
+         if(!active||socket!==ws)return;
+         try{
+           const frame=JSON.parse(event.data);
+           if(frame.type!=="game"||!frame.view?.group?.id){ws.close();return;}
+           clearHandshake();attempt=0;gameLive.current=true;serial.current++;
+           clearTimeout(pollTimer);pollTimer=null;
+           receive(frame.view);
+         }catch{ws.close();}
+       };
+       ws.onerror=()=>ws.close();
+       ws.onclose=()=>{if(socket!==ws)return;socket=null;clearHandshake();gameLive.current=false;if(active){schedulePoll();retrySocket();}};
+     }catch{connecting=false;retrySocket();}
+     finally{connecting=false;}
+   }
+   void poll();schedulePoll();if(enabled)retrySocket();
+   const visible=()=>{if(document.visibilityState==="visible"){if(!gameLive.current){schedulePoll();retrySocket();}}};
    document.addEventListener("visibilitychange",visible);
    window.addEventListener("online",visible);
-   return()=>{alive.current=false;serial.current++;clearInterval(timer);document.removeEventListener("visibilitychange",visible);window.removeEventListener("online",visible);};
+   return()=>{active=false;alive.current=false;serial.current++;gameLive.current=false;clearHandshake();clearTimeout(pollTimer);clearTimeout(retryTimer);if(socket){const ws=socket;socket=null;ws.onclose=null;ws.close();}document.removeEventListener("visibilitychange",visible);window.removeEventListener("online",visible);};
  },[user.uid,user.groupId,user.gameId]);
  // Refresh immediately whenever the national controls accessible to players change.
- useEffect(()=>{if(alive.current&&view&&(national.tour!==view.tour||national.finaleStarted!==view.finaleStarted||national.votesOpen!==view.votesOpen||(national.gameId&&national.gameId!=="loading"&&national.gameId!==view.gameId)))void refresh();},[national.tour,national.finaleStarted,national.votesOpen,national.gameId]);
+ useEffect(()=>{if(alive.current&&!gameLive.current&&view&&(national.tour!==view.tour||national.finaleStarted!==view.finaleStarted||national.votesOpen!==view.votesOpen||(national.gameId&&national.gameId!=="loading"&&national.gameId!==view.gameId)))void refresh();},[national.tour,national.finaleStarted,national.votesOpen,national.gameId]);
  async function vote(tour,selection,favorite){
    if(!view||failure)throw Error("Connexion en cours. Réessaie.");
    const result=await request("/game/vote",{gameId:view.gameId,tour,selection,...(tour===1?{favorite}:{})});
    if(result.accepted!==true)throw Error("Le vote n’a pas été confirmé.");
-   setView(old=>old?.gameId===view.gameId?{...old,ownVote:{...old.ownVote,["tour"+tour]:selection,...(tour===1?{favorite}:{})}}:old);
+   const prior=confirmed.current?.gameId===view.gameId&&confirmed.current.uid===user.uid?confirmed.current.votes:{};
+   confirmed.current={gameId:view.gameId,uid:user.uid,votes:{...prior,["tour"+tour]:selection,...(tour===1?{favorite}:{})}};
+   setView(old=>old?.gameId===view.gameId?{...old,ownVote:{...old.ownVote,...confirmed.current.votes}}:old);
    await refresh();
  }
  if(!view)return <main className="tv-page"><p role="status">{failure||"Connexion à ton groupe…"}</p>{failure&&<button onClick={()=>void refresh()}>Réessayer</button>}<button onClick={leave}>Retour à l’accueil</button></main>;

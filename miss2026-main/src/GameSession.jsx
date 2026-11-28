@@ -2,6 +2,7 @@ import React,{useContext,useEffect,useRef,useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {AppContext} from "./context/AppContext";
 import {auth} from "./firebase";
+import {contestAccessClosed} from "./sessionRecovery.mjs";
 import Player from "./pages/Player";
 import Waiting from "./pages/Waiting";
 import MultiGroupChat from "./components/MultiGroupChat";
@@ -30,6 +31,7 @@ export default function GameSession({user,setUser,waiting}){
  const leave=()=>{try{sessionStorage.setItem("miss_manual_exit",user.uid);}catch{}setUser(null);navigate("/login",{replace:true});};
  const gameLive=useRef(false),confirmed=useRef(null);
  function receive(data){
+   if(contestAccessClosed(data)){setView(null);setUser(null);navigate("/login",{replace:true});return;}
    if(!data.group?.id){setFailure("Vérification de ton inscription en cours…");return;}
    if(data.group.id!==user.groupId){setUser(old=>({...old,groupId:data.group.id,groupName:data.group.name}));return;}
    missing.current=0;
@@ -107,7 +109,7 @@ export default function GameSession({user,setUser,waiting}){
    return()=>{active=false;alive.current=false;serial.current++;gameLive.current=false;clearHandshake();clearTimeout(pollTimer);clearTimeout(retryTimer);if(socket){const ws=socket;socket=null;ws.onclose=null;ws.close();}document.removeEventListener("visibilitychange",visible);window.removeEventListener("online",visible);};
  },[user.uid,user.groupId,user.gameId]);
  // Refresh immediately whenever the national controls accessible to players change.
- useEffect(()=>{if(alive.current&&!gameLive.current&&view&&(national.tour!==view.tour||national.finaleStarted!==view.finaleStarted||national.votesOpen!==view.votesOpen||(national.gameId&&national.gameId!=="loading"&&national.gameId!==view.gameId)))void refresh();},[national.tour,national.finaleStarted,national.votesOpen,national.gameId]);
+ useEffect(()=>{if(alive.current&&!gameLive.current&&view&&(national.tour!==view.tour||national.finaleStarted!==view.finaleStarted||national.votesOpen!==view.votesOpen||(national.connectionsLoaded&&national.connectionsOpen!==view.connectionsOpen)||(national.gameId&&national.gameId!=="loading"&&national.gameId!==view.gameId)))void refresh();},[national.tour,national.finaleStarted,national.votesOpen,national.gameId,national.connectionsLoaded,national.connectionsOpen]);
  async function vote(tour,selection,favorite){
    if(!view||failure)throw Error("Connexion en cours. Réessaie.");
    const result=await request("/game/vote",{gameId:view.gameId,tour,selection,...(tour===1?{favorite}:{})});

@@ -468,6 +468,7 @@ export default function Login({ setUser }) {
           <div style={{marginTop:12,paddingTop:12,borderTop:"1px solid #a77dc1",color:"#ffe5ad",fontWeight:700}}>Un seul vote par tour, les mêmes points dans tous tes groupes et un classement différent dans chacun !</div>
         </div>
         <div style={{display:"flex",alignItems:"center",gap:11,textAlign:"left",padding:"13px 12px",marginBottom:12,background:"#146447",border:"1px solid #51d99e",borderRadius:14,color:"#d9ffeb",fontSize:15,fontWeight:700,lineHeight:1.5}}><span aria-hidden="true" style={{fontSize:24,flexShrink:0}}>⏱</span><span>Attends l’ouverture du jeu après le décompte du chronomètre.</span></div>
+        <div style={{display:"flex",alignItems:"center",gap:10,textAlign:"left",padding:"10px 4px 12px",color:"#f4d6ee",fontSize:14,lineHeight:1.5}}><span style={{fontSize:23}}>⏳</span><span>Attends l’ouverture des votes à chaque tour pour valider tes choix.</span></div>
         {[
           { n: "01", text: "Premier tour : sélectionner 12 Miss et votre coup de cœur.", background: "#83283F", border: "#E66C8B", accent: "#FFD8E0" },
           { n: "02", text: "Deuxième tour : sélectionner 5 Miss.", background: "#205C99", border: "#64A9EA", accent: "#DAEEFF" },
@@ -496,7 +497,6 @@ export default function Login({ setUser }) {
           <div className="rules-final-divider" aria-hidden="true">✦</div>
           <p className="rules-final-copy">Découvre ton classement dans chaque groupe et au niveau national, juste après l’élection de Miss France !</p>
         </div>
-        <div style={{display:"flex",alignItems:"center",gap:10,textAlign:"left",borderTop:"1px solid #755581",padding:"12px 4px 2px",color:"#f4d6ee",fontSize:14,lineHeight:1.5}}><span style={{fontSize:23}}>⏳</span><span>À chaque tour, attends l’ouverture des votes pour valider tes choix.</span></div>
       </section>
         </div>
       </div>

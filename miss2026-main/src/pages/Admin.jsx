@@ -9,6 +9,7 @@ import { CANDIDATES } from "../data/candidates";
 import { auth,adminSession } from "../firebase";
 import {testPlayerUrl} from "../testPlayerSession.mjs";
 import ChatBubble from "../components/ChatBubble";
+import ConsumptionPanel from "../components/ConsumptionPanel";
 import {getReadMarker,saveReadMarker,newest,countUnread,emptyMarker} from "../chatUnread.mjs";
 import { signOut } from "firebase/auth";
 import { useNavigate } from "react-router-dom";
@@ -428,25 +429,14 @@ export default function Admin({ user, setUser }) {
           {cutFeedback&&<p role="status">{cutFeedback}</p>}
         </div>
       </details>
+      <ConsumptionPanel stats={nationalView?.loadStats} error={nationalError}/>
       <section className="regie-kpis" aria-label="Statistiques du concours">
         <button type="button" className="regie-kpi" aria-expanded={groupsExpanded} onClick={()=>setGroupsExpanded(x=>!x)}><span className="regie-kpi-icon">♟</span><strong>{nationalView?groups.length:"…"}</strong><span>GROUPES CRÉÉS {groupsExpanded?"⌃":"⌄"}</span></button>
         <button type="button" className="regie-kpi" aria-expanded={votesExpanded} onClick={()=>setVotesExpanded(x=>!x)}><span className="regie-kpi-icon green">✓</span><strong>{nationalView?`${votedCount}/${totalPlayers}`:"…"}</strong><span>VOTES VALIDÉS {votesExpanded?"⌃":"⌄"}</span></button>
         <button type="button" className="regie-kpi" aria-expanded={rankExpanded} onClick={()=>setRankExpanded(x=>!x)}><span className="regie-kpi-icon gold">🏆</span><strong>TOP</strong><span>CLASSEMENT {rankExpanded?"⌃":"⌄"}</span></button>
         <button type="button" className="regie-kpi" aria-expanded={favoritesExpanded} onClick={()=>setFavoritesExpanded(x=>!x)}><span className="regie-kpi-icon gold">★</span><strong>TOP 5</strong><span>MISS FAVORITES {favoritesExpanded?"⌃":"⌄"}</span></button>
       </section>
-      {nationalView?.loadStats&&<details className="regie-panel" style={{margin:"12px 0",padding:14}}>
-        <summary style={{cursor:"pointer",color:"#b5d4ff",fontWeight:800}}>📊 Surveillance technique (test)</summary>
-        <div style={{display:"grid",gap:8,marginTop:12,fontSize:13}}>
-          <span>Données Firebase reçues (API) : <b>{(nationalView.loadStats.downloadedBytes/1e6).toFixed(2)} Mo</b></span>
-          <span>Lectures réelles : <b>{nationalView.loadStats.reads}</b> · Lectures évitées : <b>{nationalView.loadStats.cache.hits+nationalView.loadStats.cache.coalesced}</b></span>
-          <span>Écritures : <b>{nationalView.loadStats.writes}</b> · Conflits : <b>{nationalView.loadStats.conflicts}</b></span>
-          <span>Votes en attente : <b>{nationalView.loadStats.votes.pending}</b> · Lots de votes : <b>{nationalView.loadStats.votes.batches}</b></span>
-          <span>Mémoire du serveur : <b>{(nationalView.loadStats.memoryBytes/1048576).toFixed(1)} Mio</b></span>
-          <span>Protection chat : <b>{nationalView.loadStats.chatBudgetReached?"Seuil atteint":nationalView.loadStats.chatBudgetBytes>0?"Seuil "+(nationalView.loadStats.chatBudgetBytes/1e6).toFixed(0)+" Mo":"Non configurée"}</b></span>
-          {nationalView.loadStats.usage&&<><span>Suivi cumulé REST : <b>{(nationalView.loadStats.usage.rest/1e9).toFixed(3)} Go</b></span><span>Estimation haute des instantanés SDK : <b>{(nationalView.loadStats.usage.sdk/1e9).toFixed(3)} Go</b></span><span>Protection automatique : <b>{!nationalView.loadStats.usage.ready||!nationalView.loadStats.usage.healthy?"Suivi indisponible":nationalView.loadStats.usage.trendsExceeded?"Chat et tendances en pause":nationalView.loadStats.usage.chatExceeded?"Chat en pause":"Surveillance active"}</b></span></>}
-          <small className="regie-muted">Compteur REST depuis le démarrage ; le suivi cumulé est optionnel. L'estimation SDK est prudente et ne représente pas les octets facturés. Les accès directs, les frais d'hébergement et la période depuis le dernier point de sauvegarde ne sont pas entièrement couverts. Ce n'est pas un plafond de dépenses.</small>
-        </div>
-      </details>}
+
 
       {favoritesExpanded&&<section className="regie-expand"><div className="regie-panel-heading"><h3>⭐ MISS FAVORITES</h3><span>TOUR {tour}</span></div>
         {popularity.map(m=><div className="regie-popularity" key={m.id}><div><span>{m.label}</span><strong>{m.count} pts</strong></div><div className="regie-meter"><span style={{width:(100*m.count/maxPopularity)+"%"}} /></div></div>)}

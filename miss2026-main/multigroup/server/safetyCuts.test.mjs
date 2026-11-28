@@ -1,0 +1,46 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {safetyCuts,changeSafetyCuts} from "./safetyCuts.mjs";
+import {chatAction,chatView,remindNonVoters} from "./chat.mjs";
+import {castVote,gameView,adminGameView} from "./game.mjs";
+import {resetContest} from "./reset.mjs";
+const fixture=()=>({rooms:{miss2027:{gameId:"game",tour:1,votesOpen:true,connectionsOpen:true}},events:{miss2027:{registration:{groups:{g:{name:"G",members:{u:{pseudo:"Joueur"}}}},membership:{u:"g"}},players:{u:{groupId:"g"}}}}});
+const change=(root,kind,paused)=>changeSafetyCuts(root,{kind,paused,gameId:"game",confirmed:true});
+const message={uid:"u",groupId:"g",text:"Salut",id:"m1",now:1};
+const vote={uid:"u",gameId:"game",tour:1,selection:Array.from({length:12},(_,i)=>i+1),favorite:1,now:2};
+test("chat cut blocks writes, reads and reminders, retains prior messages and votes",()=>{
+ const before=chatAction(fixture(),message).state;
+ const paused=change(before,"chat",true).state;
+ assert.deepEqual(safetyCuts(paused),{chat:true,trends:false});
+ assert.equal(chatAction(paused,{...message,id:"m2"}).code,"chat_paused");
+ assert.equal(chatView(paused,{uid:"u",groupId:"g"}).code,"chat_paused");
+ assert.equal(chatView(paused,{uid:"admin",admin:true,groupId:"g"}).code,"chat_paused");
+ assert.equal(remindNonVoters(paused,{uid:"admin",admin:true}).code,"chat_paused");
+ assert.equal(chatAction({events:paused.events},{...message,id:"m3"}).code,"chat_paused");
+ assert.equal(adminGameView(paused).chatSummary.g,undefined);
+ const voted=castVote(paused,vote);
+ assert.equal(voted.result.accepted,true);
+ assert.equal(voted.state.rooms.miss2027.votesOpen,true);
+ const resumed=change(voted.state,"chat",false).state;
+ assert.equal(chatView(resumed,{uid:"u",groupId:"g"}).result.messages[0].text,"Salut");
+ assert.equal(gameView(resumed,"u").result.ownVote.tour1.length,12);
+});
+test("trends and combined switches are independent of votes and persisted across game reset",()=>{
+ const voted=castVote(fixture(),vote).state;
+ const paused=change(voted,"trends",true).state;
+ assert.equal(gameView(paused,"u").result.trend,null);
+ assert.equal(gameView(paused,"u").result.ownVote.tour1.length,12);
+ assert.equal(chatAction(paused,message).result.accepted,true);
+ const all=change(paused,"all",true).state;
+ assert.deepEqual(safetyCuts(all),{chat:true,trends:true});
+ assert.equal(all.rooms.miss2027.votesOpen,true);
+ assert.deepEqual(safetyCuts(resetContest(all,"game","next",3).state),{chat:true,trends:true});
+ const resumed=change(all,"trends",false).state;
+ assert.deepEqual(safetyCuts(resumed),{chat:true,trends:false});
+ assert.equal(gameView(resumed,"u").result.trend.validated,1);
+});
+test("reject stale game and unconfirmed or invalid switches",()=>{
+ assert.equal(changeSafetyCuts(fixture(),{gameId:"old",kind:"all",paused:true,confirmed:true}).code,"game_changed");
+ assert.equal(changeSafetyCuts(fixture(),{gameId:"game",kind:"all",paused:true}).code,"invalid_cut");
+ assert.equal(change(fixture(),"votes",true).code,"invalid_cut");
+});

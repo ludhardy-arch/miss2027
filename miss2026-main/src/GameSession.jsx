@@ -113,8 +113,9 @@ export default function GameSession({user,setUser,waiting}){
    const result=await request("/game/vote",{gameId:view.gameId,tour,selection,...(tour===1?{favorite}:{})});
    if(result.accepted!==true)throw Error("Le vote n’a pas été confirmé.");
    const prior=confirmed.current?.gameId===view.gameId&&confirmed.current.uid===user.uid?confirmed.current.votes:{};
-   confirmed.current={gameId:view.gameId,uid:user.uid,votes:{...prior,["tour"+tour]:selection,...(tour===1?{favorite}:{})}};
-   setView(old=>old?.gameId===view.gameId?{...old,ownVote:{...old.ownVote,...confirmed.current.votes}}:old);
+   const acknowledged={...prior,["tour"+tour]:selection,...(tour===1?{favorite}:{})};
+   confirmed.current={gameId:view.gameId,uid:user.uid,votes:acknowledged};
+   setView(old=>old?.gameId===view.gameId?{...old,ownVote:{...old.ownVote,...acknowledged}}:old);
    await refresh();
  }
  if(!view)return <main className="tv-page"><p role="status">{failure||"Connexion à ton groupe…"}</p>{failure&&<button onClick={()=>void refresh()}>Réessayer</button>}<button onClick={leave}>Retour à l’accueil</button></main>;

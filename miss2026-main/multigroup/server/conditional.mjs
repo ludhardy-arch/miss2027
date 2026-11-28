@@ -7,6 +7,8 @@ export async function conditionalWrite({read,write,operation,verify,attempts=5})
   if(outcome.code)return {status:409,body:{error:outcome.code,...(outcome.reasons?{reasons:outcome.reasons}:{})}};
   if(outcome.state===undefined)throw Error("database_state_missing");
   if(verify&&!verify(outcome.state))return {status:409,body:{error:"reset_not_verified"}};
+  // An unchanged authoritative snapshot requires no write (duplicate vote or no-op).
+  if(outcome.state===state)return {status:200,body:outcome.result,state};
   const committed=await write(outcome.state,etag);
   if(!committed.ok)continue;
   if(verify&&!verify(committed.state))return {status:409,body:{error:"reset_not_verified"}};

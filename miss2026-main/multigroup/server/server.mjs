@@ -219,7 +219,7 @@ const server=http.createServer(async(req,res)=>{
       // A generic preview still leads to the original invitation if the API is busy.
       if(req.method==="GET"&&registrationEnabled&&ready()&&previewCount<120&&previewJobs<4){
         previewCount++;previewJobs++;
-        try{details=previewDetails(await directRootRead(),cardKey,publicToken);}catch{}finally{previewJobs--;}
+        try{details=previewDetails(await readCache.get(),cardKey,publicToken);}catch{}finally{previewJobs--;}
       }
       const page=previewPage(publicToken,details);
       res.writeHead(200,{"Content-Type":"text/html; charset=utf-8","Cache-Control":"private, no-store, max-age=0","X-Robots-Tag":"noindex, nofollow, noarchive","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; img-src "+ORIGIN+"; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"});
@@ -474,13 +474,13 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==="POST"&&url.pathname==="/groups/name"){
       const b=await body(req);
       if(!validString(b.name,1,80)||!normalizePseudo(b.name))return reply(res,400,{error:"invalid_fields"});
-      const state=(await directRootRead())?.events?.miss2027?.registration;
+      const state=(await readCache.get())?.events?.miss2027?.registration;
       return reply(res,200,{available:groupNameAvailable(state,b.name)});
     }
     if(req.method==="POST"&&url.pathname==="/groups/pseudo"){
       const b=await body(req);
       if(!validString(b.pseudo,1,24)||!normalizePseudo(b.pseudo))return reply(res,400,{error:"invalid_fields"});
-      const state=(await directRootRead())?.events?.miss2027?.registration;
+      const state=(await readCache.get())?.events?.miss2027?.registration;
       return reply(res,200,{available:pseudoAvailable(state,b.pseudo,b.creating===true&&!membershipView(state,uid)?null:uid)});
     }
     if(req.method==="GET"&&url.pathname==="/groups/me"){
@@ -502,7 +502,7 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==="GET"&&url.pathname==="/groups/search"){
       const query=url.searchParams.get("q");
       if(!validString(query,1,80))return reply(res,400,{error:"invalid_query"});
-      const state=(await directRootRead())?.events?.miss2027?.registration;
+      const state=(await readCache.get())?.events?.miss2027?.registration;
       return reply(res,200,{groups:searchGroups(state,query).filter(g=>!membershipIds(state,uid).includes(g.id)).map(g=>({...g,memberCount:Object.keys(state.groups[g.id].members||{}).length}))});
     }
     if(req.method==="POST"&&url.pathname==="/groups/create"){

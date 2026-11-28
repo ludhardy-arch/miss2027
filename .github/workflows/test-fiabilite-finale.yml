@@ -31,7 +31,10 @@ jobs:
           npm ci --no-audit --no-fund
           npm --prefix multigroup/server ci --no-audit --no-fund
       - name: Optimize portraits
-        run: python3 multigroup/optimize-portraits.py
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends imagemagick
+          python3 multigroup/optimize-portraits.py
       - name: Compile and test
         run: |
           npm run build

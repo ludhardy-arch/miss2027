@@ -6,7 +6,7 @@ import SelectionBubble from "../components/SelectionBubble";
 import { CANDIDATES } from "../data/candidates";
 
 export default function Waiting({ user, demo = false }) {
-  const { tour, players, votesOpen, groupTrend } = useContext(AppContext);
+  const { tour, players, votesOpen, groupTrend, safetyCuts } = useContext(AppContext);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -18,6 +18,7 @@ export default function Waiting({ user, demo = false }) {
   }, [tour, players, navigate, user?.pseudo,demo]);
 
   const key = `tour${tour}`;
+  const trendsPaused=!demo&&safetyCuts?.trends===true;
   const { ranking, validatedVotes } = useMemo(() => {
     const counts = new Map(Object.entries(groupTrend?.counts||{}).map(([id,count])=>[Number(id),count]));
     let validated = groupTrend?.validated||0;
@@ -46,7 +47,7 @@ export default function Waiting({ user, demo = false }) {
 
   return (
     <main className="tv-page tv-waiting-page tv-show-v3">
-      <header className="tv-show-header"><span className="tv-kicker">✦ MISS FRANCE 2027 ✦</span><span className="tv-live-pill">● TENDANCES EN DIRECT</span><h1>LE CHOIX DU PUBLIC</h1><p>{user.groupName||"Les pronostics prennent vie à chaque vote"}</p></header>
+      <header className="tv-show-header"><span className="tv-kicker">✦ MISS FRANCE 2027 ✦</span><span className="tv-live-pill">{trendsPaused?"TENDANCES EN PAUSE":"● TENDANCES EN DIRECT"}</span><h1>LE CHOIX DU PUBLIC</h1><p>{user.groupName||"Les pronostics prennent vie à chaque vote"}</p></header>
       <div role="status" aria-live="polite" style={{
         background: votesOpen ? "#176b43" : "#8e303f", color: "white",
         borderRadius: 12, padding: 13, fontWeight: 700, textAlign: "center", marginBottom: 16
@@ -76,7 +77,7 @@ export default function Waiting({ user, demo = false }) {
         </section>
       )}
 
-      <section className="tv-trends-panel tv-trends-v3" style={{
+      {trendsPaused?<p role="status" style={{textAlign:"center",padding:18}}>Tendances en pause. Ton vote reste enregistré ; le concours continue.</p>:<section className="tv-trends-panel tv-trends-v3" style={{
         borderRadius: 18, padding: "18px 14px", background: "#111827",
         color: "#f9fafb", boxShadow: "0 8px 26px rgba(0,0,0,.18)"
       }}>
@@ -131,8 +132,8 @@ export default function Waiting({ user, demo = false }) {
           Actualisation automatique des tendances de ta salle
           {tour === 3 ? " · 5 points pour la 1ère, jusqu’à 1 point pour la 5e" : ""}
         </p>
-      </section>
-      {!user.groupId&&<ChatBubble user={user} />}
+      </section>}
+      {!user.groupId&&!safetyCuts?.chat&&<ChatBubble user={user} />}
       <SelectionBubble user={user} tour={tour} selection={selection} />
     </main>
   );

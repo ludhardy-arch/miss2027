@@ -77,3 +77,30 @@ test("real local WebSocket connections: ramp to 1500 players in groups of 30", {
   previous=n;
  }
 });
+
+test("game stream only sends changed authorized views and stays available during chat cut",{timeout:15000},async t=>{
+ let root={rooms:{miss2027:{gameId:"g",tour:1,votesOpen:true}},events:{miss2027:{registration:{groups:{a:{name:"A",members:{u:{pseudo:"U"},v:{pseudo:"V"}}}},membership:{u:"a",v:"a"}},players:{u:{groupId:"a"},v:{groupId:"a"}}}}};
+ let listener=null;
+ const server=http.createServer();const wss=attachChatSocket(server,{origin:"https://test.invalid",auth:{verifyIdToken:async uid=>({uid,exp:Date.now()/1000+3600,firebase:{sign_in_provider:"anonymous"}})},rootRef:{on(_,fn){listener=fn;fn({val:()=>root});},off(){listener=null;}},adminUid:"admin",isReady:()=>true});
+ server.listen(0,"127.0.0.1");await once(server,"listening");
+ const clients=[];t.after(async()=>{for(const ws of clients)ws.terminate();wss.close();await new Promise(resolve=>server.close(resolve));});
+ async function connect(uid){
+  const ws=new WebSocket("ws://127.0.0.1:"+server.address().port+"/game/live",{origin:"https://test.invalid"});clients.push(ws);
+  const frames=[];ws.on("message",raw=>frames.push(JSON.parse(raw.toString())));
+  await once(ws,"open");ws.send(JSON.stringify({type:"subscribe",token:uid}));return frames;
+ }
+ const a=await connect("u"),b=await connect("v");
+ async function until(fn){for(let i=0;i<240;i++){if(fn())return;await new Promise(r=>setTimeout(r,25));}throw Error("timeout");}
+ await until(()=>a.length===1&&b.length===1);
+ root={...root,events:{miss2027:{...root.events.miss2027,chats:{a:{x:{id:"x",date:1,text:"test"}}}}}};
+ listener({val:()=>root});await new Promise(r=>setTimeout(r,2200));assert.equal(a.length,1);assert.equal(b.length,1);
+ const votes={u:{tour1:Array.from({length:12},(_,i)=>i+1),favorite:1}};
+ root={...root,rooms:{miss2027:{...root.rooms.miss2027,safetyCuts:{chat:true}}},events:{miss2027:{...root.events.miss2027,votes}}};
+ listener({val:()=>root});await until(()=>a.length===2&&b.length===2);
+ assert.equal(a[1].view.ownVote.tour1.length,12);assert.deepEqual(b[1].view.ownVote,{});
+ assert.equal(a[1].view.trend.validated,1);assert.equal(b[1].view.trend.validated,0);
+ assert.equal(a[1].view.safetyCuts.chat,true);
+ root={...root,rooms:{miss2027:{...root.rooms.miss2027,safetyCuts:{chat:true,trends:true},votesOpen:false}}};
+ listener({val:()=>root});await until(()=>a.length===3&&b.length===3);
+ assert.equal(a[2].view.trend,null);assert.equal(a[2].view.votesOpen,false);assert.equal(a[2].view.ownVote.tour1.length,12);
+});

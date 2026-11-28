@@ -1,3 +1,4 @@
+import {safetyCuts} from "./safetyCuts.mjs";
 import {membershipView,isExcluded} from "./registration.mjs";
 const fail=code=>({code});
 const eventOf=root=>root?.events?.miss2027||{};
@@ -25,6 +26,7 @@ export function adminChatSummary(root){
  }]));
 }
 export function chatView(root,{uid,admin=false,groupId}){
+ if(safetyCuts(root).chat)return fail("chat_paused");
  const event=eventOf(root),group=member(event,uid,admin?undefined:groupId);
  const id=admin?groupId:group?.id;
  if(!safeKey(id)||!event.registration?.groups?.[id])return fail("not_registered");
@@ -33,6 +35,7 @@ export function chatView(root,{uid,admin=false,groupId}){
  return {result:{voteReminder:reminder?{id:reminder.id,text:reminder.text}:null,messages:rows(event,id).filter(m=>admin||!m.targetUid||m.targetUid===uid).slice(-80).map(({targetUid,...m})=>({...m,reported:!!reports[m.id]?.reporters?.[uid]})),blocked:!admin&&event.chatModeration?.[uid]===true,...(admin?{reports:pendingReports(event,id).map(({reporters,...r})=>({...r,count:Object.keys(reporters||{}).length})).sort((a,b)=>a.createdAt-b.createdAt)}:{})}};
 }
 export function chatAction(root,{uid,admin=false,groupId,text,id,now,action="send",targetUid,messageId,gameId,tour}){
+ if(safetyCuts(root).chat)return fail("chat_paused");
  const event=eventOf(root),group=member(event,uid,admin?undefined:groupId);
  const roomId=admin?groupId:group?.id;
  if(!safeKey(roomId)||!event.registration?.groups?.[roomId])return fail("not_registered");
@@ -108,6 +111,7 @@ export function chatAction(root,{uid,admin=false,groupId,text,id,now,action="sen
 // One atomic broadcast, one private message per unique registered player.
 // Use their primary room so the existing in-app reminder works without duplication.
 export function remindNonVoters(root,{uid,admin=false,gameId,tour,id,now}){
+ if(safetyCuts(root).chat)return fail("chat_paused");
  const event=eventOf(root),room=root?.rooms?.miss2027;
  if(!admin)return fail("admin_required");
  if(!room?.gameId||String(room.gameId)!==gameId)return fail("game_changed");

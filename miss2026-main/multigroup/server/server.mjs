@@ -1,3 +1,4 @@
+import {createAuthGate} from "./authGate.mjs";
 import {safetyCuts,changeSafetyCuts} from "./safetyCuts.mjs";
 import http from "node:http";
 import {randomBytes,randomUUID,createHash,scrypt,timingSafeEqual} from "node:crypto";
@@ -39,6 +40,7 @@ let app;
 try { app=initializeApp({credential:cert(credentials),projectId:PROJECT,databaseURL:DATABASE}); }
 catch { throw Error("Test Firebase credential could not be initialized"); }
 const auth=getAuth(app);
+const authGate=createAuthGate((token,revoked)=>auth.verifyIdToken(token,revoked));
 // Separate domain-derived encryption key; no recoverable password in the DB in clear text.
 const cardKey=invitationKey(credentials.private_key);
 const registry=getDatabase(app).ref("events/miss2027/registration");
@@ -152,7 +154,7 @@ async function changeBatch(operation,{chatOnly=false}={}){
   }finally{readCache.invalidate();}
 }
 const voteQueue=createVoteQueue(changeBatch);
-function loadStats(){return {...ioStats,cache:readCache.stats(),votes:voteQueue.stats(),memoryBytes:process.memoryUsage().rss,scope:"process_rest_payload_only",highCapacity,chatBudgetBytes,chatBudgetReached:chatBudgetReached()};}
+function loadStats(){return {...ioStats,cache:readCache.stats(),votes:voteQueue.stats(),memoryBytes:process.memoryUsage().rss,scope:"process_rest_payload_only",authGate:authGate.stats(),highCapacity,chatBudgetBytes,chatBudgetReached:chatBudgetReached()};}
 async function directReset(kind,id){
   const {read,write}=await directRootAccess();
   readCache.invalidate();
@@ -235,7 +237,7 @@ const server=http.createServer(async(req,res)=>{
     const bearer=/^Bearer ([^\s]+)$/.exec(req.headers.authorization||"");
     if(!bearer)return reply(res,401,{error:"authentication_required"});
     let user;
-    try{user=await auth.verifyIdToken(bearer[1],true);}catch{return reply(res,401,{error:"invalid_token"});}
+    try{user=await authGate.check(bearer[1],{admin:url.pathname.startsWith("/admin/")});}catch(e){return reply(res,e.status===503?503:401,{error:e.status===503?"auth_busy":"invalid_token"});}
     const uid=user.uid;
     if(!/^[a-zA-Z0-9_-]{1,128}$/.test(uid)||["__proto__","constructor","prototype"].includes(uid))return reply(res,403,{error:"unsupported_identity"});
     const isAdmin=user.uid==="fma5bvfcCRYoS1kBf0CUFdBVowJ3"&&user.firebase?.sign_in_provider==="google.com";
@@ -545,7 +547,7 @@ const server=http.createServer(async(req,res)=>{
     else res.end();
   }
 });
-if(process.env.ENABLE_TEST_CHAT_WEBSOCKET==="true")attachChatSocket(server,{origin:ORIGIN,auth,rootRef:getDatabase(app).ref(),adminUid:"fma5bvfcCRYoS1kBf0CUFdBVowJ3",isReady:()=>registrationEnabled&&ready(),allowChatRead:()=>!chatBudgetReached(),maxClients:highCapacity?5000:1500});
+if(process.env.ENABLE_TEST_CHAT_WEBSOCKET==="true")attachChatSocket(server,{origin:ORIGIN,auth:{verifyIdToken:(token)=>authGate.check(token)},rootRef:getDatabase(app).ref(),adminUid:"fma5bvfcCRYoS1kBf0CUFdBVowJ3",isReady:()=>registrationEnabled&&ready(),allowChatRead:()=>!chatBudgetReached(),maxClients:highCapacity?5000:1500});
 server.requestTimeout=15000;
 server.headersTimeout=10000;
 server.listen(Number(process.env.PORT||3000),"0.0.0.0");

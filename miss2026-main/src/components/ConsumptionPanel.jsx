@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from "react";
+import React,{useEffect,useRef,useState} from "react";
 import {costEstimate} from "../costEstimate.mjs";
 const currency=v=>v===null?"—":new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",minimumFractionDigits:2,maximumFractionDigits:2}).format(v);
 const volume=v=>v===null||!Number.isFinite(v)?"—":v>=1e9?(v/1e9).toFixed(2).replace(".",",")+" Go":(v/1e6).toFixed(2).replace(".",",")+" Mo";
@@ -6,13 +6,18 @@ const n=v=>Number.isFinite(v)?v.toLocaleString("fr-FR"):"—";
 const color={normal:"#77edb0",watch:"#ffdc78",high:"#ffae6c",critical:"#ff8795",unknown:"#c1cce3"};
 const levels={normal:"Sous le repère de 5 €",watch:"Vigilance : 5 €",high:"Attention : 10 €",critical:"Alerte : 20 €",unknown:"Mesure partielle"};
 const cell={minWidth:0,padding:"10px 8px",border:"1px solid #496995",borderRadius:12,background:"rgba(17,37,82,.6)",display:"grid",gap:5};
-export default function ConsumptionPanel({stats,error}){
+export default function ConsumptionPanel({stats:incomingStats,error}){
+ const latest=useRef(incomingStats);
+ const [stats,setStats]=useState(incomingStats);
  const [now,setNow]=useState(Date.now);
+ // Reuse the regular admin poll, but publish the budget display every 30 seconds.
+ useEffect(()=>{latest.current=incomingStats;setStats(previous=>previous??incomingStats);},[incomingStats]);
+ useEffect(()=>{const timer=setInterval(()=>setStats(latest.current),30000);return()=>clearInterval(timer);},[]);
  const [rate,setRate]=useState(()=>{try{const saved=Number(localStorage.getItem("miss2027-cost-eur-usd"));return saved>0&&saved<=5?String(saved):"1";}catch{return "1";}});
  useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),5000);return()=>clearInterval(timer);},[]);
  const value=costEstimate(stats,Number(rate));
  const validRate=Number(rate)>0&&Number(rate)<=5;
- const stale=!!error||!Number.isFinite(stats?.sampledAt)||now-stats.sampledAt>30000;
+ const stale=!!error||!Number.isFinite(incomingStats?.sampledAt)||now-incomingStats.sampledAt>30000||!Number.isFinite(stats?.sampledAt)||now-stats.sampledAt>60000;
  const accent=color[value?.level||"unknown"];
  const progress=value?.total===null||!value?0:Math.min(100,value.total/20*100);
  const updateRate=e=>{const v=e.target.value;setRate(v);if(Number(v)>0&&Number(v)<=5)try{localStorage.setItem("miss2027-cost-eur-usd",v);}catch{}};
@@ -25,7 +30,7 @@ export default function ConsumptionPanel({stats,error}){
   <div className="regie-chat-fold-content" style={{display:"grid",gap:12}}>
   <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",gap:6}}>
    <h2 style={{margin:0,fontSize:17,color:"#e4f0ff"}}>📊 CONSOMMATION EN DIRECT</h2>
-   <span style={{fontSize:12,color:stale?"#ffd28b":"#77edb0"}}>{stale?"● Données à confirmer":"● Actualisation 10 s"}</span>
+   <span style={{fontSize:12,color:stale?"#ffd28b":"#77edb0"}}>{stale?"● Données à confirmer":"● Actualisation 30 s"}</span>
   </div>
   {!value?<p role="status">En attente des mesures du serveur…</p>:<>
    <div style={{textAlign:"center",padding:"9px 0"}}>

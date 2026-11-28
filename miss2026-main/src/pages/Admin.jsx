@@ -151,7 +151,7 @@ export default function Admin({ user, setUser }) {
       const result=await adminRequest("/admin/safety-cuts",{gameId:String(gameId),kind,paused,confirmed:true});
       if(result.accepted!==true||!result.safetyCuts||(kind==="all"?result.safetyCuts.chat!==paused||result.safetyCuts.trends!==paused:result.safetyCuts[kind]!==paused))throw Error("Coupure non confirmée.");
       setNationalView(old=>({...old,safetyCuts:result.safetyCuts}));
-      setCutFeedback(paused?"Coupure confirmée. Les votes restent actifs.":"Réactivation confirmée.");
+      setCutFeedback(paused?"Coupure confirmée. L’état des votes est inchangé.":"Réactivation confirmée.");
     }catch(e){setCutFeedback("Action non confirmée : "+e.message);}finally{setCutBusy(false);}
   }
   async function toggleControl(kind,open){

@@ -132,7 +132,7 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
 
   useEffect(() => {
     if (!groupRequest) return;
-    let active=true,busy=false,socket=null,reconnect=null,pollTimer=null,handshake=null,attempt=0;
+    let active=true,busy=false,socket=null,reconnect=null,pollTimer=null,handshake=null,attempt=0,pollFailures=0,connecting=false;
     let liveView=null;
     socketLive.current=false;
     const enabled=import.meta.env.VITE_TEST_CHAT_WEBSOCKET==="true" &&
@@ -145,21 +145,22 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
         const version=readVersion.current;
         const data=await groupRequest(undefined,chatCursor.current);
         if(!active||socketLive.current||version!==readVersion.current)return;
-        applyChat(data);
-      }catch(e){if(active&&!socketLive.current)setChatError(e.message);}
+        applyChat(data);pollFailures=0;
+      }catch(e){pollFailures=Math.min(pollFailures+1,5);if(active&&!socketLive.current)setChatError(e.message);}
       finally{busy=false;}
     }
     function schedulePoll(){
       if(!active||pollTimer!==null||socketLive.current)return;
-      pollTimer=setTimeout(async()=>{pollTimer=null;await poll();schedulePoll();},openRef.current?8000:15000);
+      pollTimer=setTimeout(async()=>{pollTimer=null;await poll();schedulePoll();},Math.min(90000,(openRef.current?8000:15000)*2**pollFailures)+Math.random()*5000);
     }
     function retry(){
       if(!active||!enabled||reconnect!==null)return;
-      const delay=Math.min(60000,2000*2**Math.min(attempt++,5))+Math.random()*2000;
+      const delay=Math.min(90000,2000*2**Math.min(attempt++,6))+Math.random()*8000;
       reconnect=setTimeout(()=>{reconnect=null;void connect();},delay);
     }
     async function connect(){
-      if(!active||!enabled||socket||document.visibilityState==="hidden")return;
+      if(!active||!enabled||socket||connecting||document.visibilityState==="hidden")return;
+      connecting=true;
       try{
         const current=auth.currentUser;
         if(!current||current.uid!==user.uid)throw Error("session_changed");
@@ -173,7 +174,7 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
           if(!active||socket!==ws)return;
           try{
             liveView=applyChatFrame(liveView,JSON.parse(event.data));
-            clearHandshake();attempt=0;socketLive.current=true;readVersion.current++;
+            clearHandshake();attempt=0;pollFailures=0;socketLive.current=true;readVersion.current++;
             if(pollTimer!==null){clearTimeout(pollTimer);pollTimer=null;}
             // Socket frames have their own baseline, independent of HTTP cursor deltas.
             applyChat(liveView);
@@ -183,15 +184,15 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
         ws.onclose=()=>{
           if(socket!==ws)return;
           socket=null;clearHandshake();socketLive.current=false;liveView=null;
-          if(active){void poll();schedulePoll();retry();}
+          if(active){schedulePoll();retry();}
         };
-      }catch{retry();}
+      }catch{retry();}finally{connecting=false;}
     }
     function wake(){
       if(document.visibilityState==="hidden")return;
-      if(!socketLive.current){void poll();schedulePoll();if(reconnect===null)void connect();}
+      if(!socketLive.current){schedulePoll();if(reconnect===null)retry();}
     }
-    void poll();schedulePoll();void connect();
+    schedulePoll();if(enabled)retry();else void poll();
     window.addEventListener("online",wake);document.addEventListener("visibilitychange",wake);
     return()=>{
       active=false;socketLive.current=false;readVersion.current++;

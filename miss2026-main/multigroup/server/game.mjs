@@ -24,7 +24,7 @@ export function enterGame(root,{uid,now}){
  const next=entered?event:{...event,players:{...event.players,[uid]:{groupId:group.id,enteredAt:now}}};
  return {state:stateWith(root,next),result:{group,gameId:String(room.gameId)}};
 }
-export function gameView(root,uid){
+export function gameView(root,uid,trendCache=null){
  const {room,event,group,groups,entered}=context(root,uid);
  if(isExcluded(event.registration,uid))return fail("player_removed");
  if(!group)return fail("not_registered");
@@ -42,17 +42,25 @@ export function gameView(root,uid){
  const official={tour1:tour>=2?list(room.adminSelections?.tour1):[],tour2:tour>=3?list(room.adminSelections?.tour2):[],tour3:[]};
  // Only the player's own ballots leave the server. Group trends are aggregate
  // and are unavailable until that player has voted this round.
- const counts={},members=event.registration.groups[group.id].members||{};
- let validated=0;
- if(!safetyCuts(root).trends&&list(own[key]).length){
-   for(const memberUid of Object.keys(members)){
-     const vote=list(event.votes?.[memberUid]?.[key]);
-     if(!vote.length)continue;
-     validated++;
-     vote.forEach((id,index)=>{if(ids.includes(id))counts[id]=(counts[id]||0)+(tour===3?5-index:1);});
+ const members=event.registration.groups[group.id].members||{};
+ let trend={counts:{},validated:0,total:Object.keys(members).length};
+ if(safetyCuts(root).trends)trend=null;
+ else if(list(own[key]).length){
+   const cacheKey=group.id+":"+tour;
+   if(trendCache?.has(cacheKey))trend=trendCache.get(cacheKey);
+   else{
+     const counts={};let validated=0;
+     for(const memberUid of Object.keys(members)){
+       const vote=list(event.votes?.[memberUid]?.[key]);
+       if(!vote.length)continue;
+       validated++;
+       vote.forEach((id,index)=>{if(ids.includes(id))counts[id]=(counts[id]||0)+(tour===3?5-index:1);});
+     }
+     trend={counts,validated,total:Object.keys(members).length};
+     trendCache?.set(cacheKey,trend);
    }
  }
- return {result:{group,groups,finals,gameId:String(room.gameId),tour,votesOpen:room.votesOpen===true&&room.finaleStarted!==true,finaleStarted:room.finaleStarted===true,adminSelections:official,ownVote,final,safetyCuts:safetyCuts(root),trend:safetyCuts(root).trends?null:{counts,validated,total:Object.keys(members).length}}};
+ return {result:{group,groups,finals,gameId:String(room.gameId),tour,votesOpen:room.votesOpen===true&&room.finaleStarted!==true,finaleStarted:room.finaleStarted===true,adminSelections:official,ownVote,final,safetyCuts:safetyCuts(root),trend}};
 }
 export function castVote(root,{uid,gameId,tour,selection,favorite,now}){
  const {room,event,group,entered}=context(root,uid);

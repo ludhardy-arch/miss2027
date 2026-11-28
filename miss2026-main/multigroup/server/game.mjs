@@ -1,3 +1,4 @@
+import {safetyCuts} from "./safetyCuts.mjs";
 import {adminChatSummary} from "./chat.mjs";
 import {REGISTRATION_OPEN_AT} from "../../src/contestSchedule.mjs";
 import {buildFinalResults} from "../finalResults.js";
@@ -43,7 +44,7 @@ export function gameView(root,uid){
  // and are unavailable until that player has voted this round.
  const counts={},members=event.registration.groups[group.id].members||{};
  let validated=0;
- if(list(own[key]).length){
+ if(!safetyCuts(root).trends&&list(own[key]).length){
    for(const memberUid of Object.keys(members)){
      const vote=list(event.votes?.[memberUid]?.[key]);
      if(!vote.length)continue;
@@ -51,7 +52,7 @@ export function gameView(root,uid){
      vote.forEach((id,index)=>{if(ids.includes(id))counts[id]=(counts[id]||0)+(tour===3?5-index:1);});
    }
  }
- return {result:{group,groups,finals,gameId:String(room.gameId),tour,votesOpen:room.votesOpen===true&&room.finaleStarted!==true,finaleStarted:room.finaleStarted===true,adminSelections:official,ownVote,final,trend:{counts,validated,total:Object.keys(members).length}}};
+ return {result:{group,groups,finals,gameId:String(room.gameId),tour,votesOpen:room.votesOpen===true&&room.finaleStarted!==true,finaleStarted:room.finaleStarted===true,adminSelections:official,ownVote,final,safetyCuts:safetyCuts(root),trend:safetyCuts(root).trends?null:{counts,validated,total:Object.keys(members).length}}};
 }
 export function castVote(root,{uid,gameId,tour,selection,favorite,now}){
  const {room,event,group,entered}=context(root,uid);
@@ -86,7 +87,7 @@ export function adminGameView(root){
    players[uid]=record;
  }
  const groups=Object.entries(event.registration?.groups||{}).map(([id,g])=>({id,name:g.name,type:g.type==="public"?"public":"private",memberCount:Object.keys(g.members||{}).length,ownerPseudo:g.members?.[g.ownerUid]?.pseudo||null})).sort((a,b)=>a.name.localeCompare(b.name,"fr"));
- return {players,groups,chatSummary:adminChatSummary(root),tour:Number(room.tour||1),gameId:String(room.gameId||""),votesOpen:room.votesOpen===true,groupCount:groups.length};
+ return {players,groups,safetyCuts:safetyCuts(root),chatSummary:safetyCuts(root).chat?{}:adminChatSummary(root),tour:Number(room.tour||1),gameId:String(room.gameId||""),votesOpen:room.votesOpen===true,groupCount:groups.length};
 }
 export function advanceRound(root,{gameId,tour,selection}){
  const room=root?.rooms?.miss2027;

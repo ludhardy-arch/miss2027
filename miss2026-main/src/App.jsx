@@ -43,30 +43,57 @@ function RouterContent() {
   const [recoveryError,setRecoveryError]=useState("");
   const [retry,setRetry]=useState(0);
   useEffect(()=>{
-    let active=true,seq=0;
-    const stop=onAuthStateChanged(auth,async firebaseUser=>{
+    let active=true,seq=0,timer=null,controller=null;
+    const cancel=()=>{clearTimeout(timer);timer=null;controller?.abort();controller=null;};
+    const stop=onAuthStateChanged(auth,firebaseUser=>{
+      cancel();
       const n=++seq;
       setRecoveryError("");setAuthReady(false);
-      if(!firebaseUser){setUser(null);setAuthReady(true);return;}
-      if(firebaseUser.uid===import.meta.env.VITE_ADMIN_UID){
-        setUser(null);
-        setAuthReady(true);return;
+      if(!firebaseUser||firebaseUser.uid===import.meta.env.VITE_ADMIN_UID){
+        setUser(null);setAuthReady(true);return;
       }
-      try{
-        if(window.location.origin!=="https://miss2027-test.onrender.com")throw Error("Origine test invalide.");
-        const token=await firebaseUser.getIdToken();
-        const res=await fetch("https://miss2027-test-api.onrender.com/groups/me",{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:AbortSignal.timeout(45000)});
-        if(!res.ok)throw Error("Reconnexion temporairement indisponible.");
-        const data=await res.json();
-        if(!active||seq!==n||auth.currentUser?.uid!==firebaseUser.uid)return;
-        let manual=false;try{manual=sessionStorage.getItem("miss_manual_exit")===firebaseUser.uid;}catch{}
-        setUser(restoredPlayer(firebaseUser.uid,data,manual));
-        setAuthReady(true);
-      }catch(e){
-        if(active&&seq===n){setRecoveryError(e.message||"Reconnexion indisponible.");}
+      const current=()=>active&&seq===n&&auth.currentUser?.uid===firebaseUser.uid;
+      let attempt=0,forceToken=false;
+      async function recover(){
+        if(!current())return;
+        let retryable=true;
+        try{
+          if(window.location.origin!=="https://miss2027-test.onrender.com"){
+            retryable=false;throw Error("Origine test invalide.");
+          }
+          const token=await firebaseUser.getIdToken(forceToken);
+          if(!current())return;
+          controller=new AbortController();
+          const requestController=controller;
+          const timeout=setTimeout(()=>requestController.abort(),45000);
+          let res;
+          try{res=await fetch("https://miss2027-test-api.onrender.com/groups/me",{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:requestController.signal});}finally{clearTimeout(timeout);}
+          if(!current())return;
+          if(!res.ok){
+            if(res.status===401&&!forceToken)forceToken=true;
+            else retryable=res.status===429||res.status>=500||res.status===408;
+            throw Error("Reconnexion temporairement indisponible (HTTP "+res.status+").");
+          }
+          const data=await res.json();
+          if(!current())return;
+          if(!data||typeof data!=="object"||!("group" in data))throw Error("Réponse de reconnexion incomplète.");
+          let manual=false;try{manual=sessionStorage.getItem("miss_manual_exit")===firebaseUser.uid;}catch{}
+          setUser(restoredPlayer(firebaseUser.uid,data,manual));
+          setRecoveryError("");setAuthReady(true);
+        }catch(e){
+          if(!current())return;
+          if(retryable&&attempt<5){
+            const delay=Math.min(30000,3000*2**attempt++)+Math.random()*3000;
+            setRecoveryError("Reconnexion en cours… nouvel essai automatique. Ton inscription n’est pas effacée.");
+            timer=setTimeout(()=>{timer=null;void recover();},delay);
+          }else{
+            setRecoveryError((e.message||"Reconnexion indisponible.")+" Tu peux réessayer sans te réinscrire.");
+          }
+        }
       }
+      void recover();
     });
-    return()=>{active=false;stop();};
+    return()=>{active=false;cancel();stop();};
   },[retry]);
   const { finaleStarted, players, adminSelections, gameId } = useContext(AppContext);
   const navigate = useNavigate();

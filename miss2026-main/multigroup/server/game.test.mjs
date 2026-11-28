@@ -158,3 +158,16 @@ test("connection closure preserves ballots and memberships; reset clears entry o
  assert.equal(gameView(JSON.parse(JSON.stringify(opened)),"u1").result.gameId,"g2");
  assert.equal(gameView(opened,"u2").code,"lobby_required");
 });
+
+test("lost acknowledgment survives restart, closed votes and round change without late ballot",()=>{
+ let r=enter(enter(fixture(),"u1"),"u2");
+ r=JSON.parse(JSON.stringify(castVote(r,ballot).state));
+ r=setVoteOpening(r,{gameId:"g1",open:false}).state;
+ assert.equal(castVote(r,ballot).result.alreadyRecorded,true);
+ assert.equal(castVote(r,{...ballot,uid:"u2"}).code,"votes_closed");
+ r=advanceRound(r,{gameId:"g1",tour:1,selection:ballot.selection}).state;
+ assert.equal(castVote(r,ballot).result.alreadyRecorded,true);
+ assert.equal(castVote(r,{...ballot,favorite:2}).code,"already_voted");
+ assert.equal(castVote(r,{...ballot,uid:"u2"}).code,"round_changed");
+ assert.deepEqual(gameView(r,"u1").result.ownVote.tour1,ballot.selection);
+});

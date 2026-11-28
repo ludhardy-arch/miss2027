@@ -2,7 +2,7 @@ import React,{useContext,useEffect,useRef,useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {AppContext} from "./context/AppContext";
 import {auth} from "./firebase";
-import {contestAccessClosed} from "./sessionRecovery.mjs";
+import {contestAccessClosed,submitRecoverableVote} from "./sessionRecovery.mjs";
 import Player from "./pages/Player";
 import Waiting from "./pages/Waiting";
 import MultiGroupChat from "./components/MultiGroupChat";
@@ -103,16 +103,18 @@ export default function GameSession({user,setUser,waiting}){
      finally{connecting=false;}
    }
    void poll();schedulePoll();if(enabled)retrySocket();
-   const visible=()=>{if(document.visibilityState==="visible"){if(!gameLive.current){schedulePoll();retrySocket();}}};
+   const visible=()=>{if(document.visibilityState==="visible"){if(!gameLive.current){clearTimeout(pollTimer);pollTimer=null;pollTimer=setTimeout(async()=>{pollTimer=null;await poll();schedulePoll();},500+Math.random()*4500);retrySocket();}}};
+   const offline=()=>{if(socket)socket.close();gameLive.current=false;setFailure("Réseau interrompu. Tes choix sont conservés.");schedulePoll();};
    document.addEventListener("visibilitychange",visible);
    window.addEventListener("online",visible);
-   return()=>{active=false;alive.current=false;serial.current++;gameLive.current=false;clearHandshake();clearTimeout(pollTimer);clearTimeout(retryTimer);if(socket){const ws=socket;socket=null;ws.onclose=null;ws.close();}document.removeEventListener("visibilitychange",visible);window.removeEventListener("online",visible);};
+   window.addEventListener("offline",offline);
+   return()=>{active=false;alive.current=false;serial.current++;gameLive.current=false;clearHandshake();clearTimeout(pollTimer);clearTimeout(retryTimer);if(socket){const ws=socket;socket=null;ws.onclose=null;ws.close();}document.removeEventListener("visibilitychange",visible);window.removeEventListener("online",visible);window.removeEventListener("offline",offline);};
  },[user.uid,user.groupId,user.gameId]);
  // Refresh immediately whenever the national controls accessible to players change.
  useEffect(()=>{if(alive.current&&!gameLive.current&&view&&(national.tour!==view.tour||national.finaleStarted!==view.finaleStarted||national.votesOpen!==view.votesOpen||(national.connectionsLoaded&&national.connectionsOpen!==view.connectionsOpen)||(national.gameId&&national.gameId!=="loading"&&national.gameId!==view.gameId)))void refresh();},[national.tour,national.finaleStarted,national.votesOpen,national.gameId,national.connectionsLoaded,national.connectionsOpen]);
  async function vote(tour,selection,favorite){
    if(!view||failure)throw Error("Connexion en cours. Réessaie.");
-   const result=await request("/game/vote",{gameId:view.gameId,tour,selection,...(tour===1?{favorite}:{})});
+   const result=await submitRecoverableVote(request,{gameId:view.gameId,tour,selection,...(tour===1?{favorite}:{})});
    if(result.accepted!==true)throw Error("Le vote n’a pas été confirmé.");
    const prior=confirmed.current?.gameId===view.gameId&&confirmed.current.uid===user.uid?confirmed.current.votes:{};
    const acknowledged={...prior,["tour"+tour]:selection,...(tour===1?{favorite}:{})};

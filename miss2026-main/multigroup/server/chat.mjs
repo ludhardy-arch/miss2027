@@ -6,7 +6,9 @@ const store=(root,event)=>({...root,events:{...root.events,miss2027:event}});
 const member=(event,uid,groupId)=>membershipView(event.registration,uid,groupId);
 const safeKey=k=>typeof k==="string"&&/^[a-zA-Z0-9_-]{1,128}$/.test(k)&&!["__proto__","constructor","prototype"].includes(k);
 const hasVoted=(event,uid,tour)=>Object.keys(event.votes?.[uid]?.["tour"+tour]||{}).length>0;
+export const CHAT_HISTORY_LIMIT=30;
 const rows=(event,id)=>Object.values(event.chats?.[id]||{}).sort((a,b)=>a.date-b.date||a.id.localeCompare(b.id));
+const recentRows=(event,id)=>rows(event,id).slice(-CHAT_HISTORY_LIMIT);
 const reportsOf=(event,id)=>event.chatReports?.[id]||{};
 const pendingReports=(event,id)=>Object.values(reportsOf(event,id)).filter(r=>r.status==="pending");
 export function adminAlertDirectory(root){
@@ -22,7 +24,7 @@ export function adminChatSummary(root){
  const event=eventOf(root);
  return Object.fromEntries(Object.keys(event.registration?.groups||{}).map(id=>[id,{
   alerts:pendingReports(event,id).length,
-  messages:rows(event,id).slice(-80).map(({id,date,uid})=>({id,date,uid}))
+  messages:recentRows(event,id).map(({id,date,uid})=>({id,date,uid}))
  }]));
 }
 export function chatView(root,{uid,admin=false,groupId}){
@@ -32,7 +34,7 @@ export function chatView(root,{uid,admin=false,groupId}){
  if(!safeKey(id)||!event.registration?.groups?.[id])return fail("not_registered");
  const reports=reportsOf(event,id),room=root?.rooms?.miss2027;
  const reminder=!admin&&room?.votesOpen===true&&!room.finaleStarted&&!hasVoted(event,uid,Number(room.tour||1))?rows(event,id).filter(m=>m.kind==="vote_reminder"&&m.targetUid===uid&&m.gameId===String(room.gameId)&&m.tour===Number(room.tour||1)).at(-1):null;
- return {result:{voteReminder:reminder?{id:reminder.id,text:reminder.text}:null,messages:rows(event,id).filter(m=>admin||!m.targetUid||m.targetUid===uid).slice(-80).map(({targetUid,...m})=>({...m,reported:!!reports[m.id]?.reporters?.[uid]})),blocked:!admin&&event.chatModeration?.[uid]===true,...(admin?{reports:pendingReports(event,id).map(({reporters,...r})=>({...r,count:Object.keys(reporters||{}).length})).sort((a,b)=>a.createdAt-b.createdAt)}:{})}};
+ return {result:{voteReminder:reminder?{id:reminder.id,text:reminder.text}:null,messages:recentRows(event,id).filter(m=>admin||!m.targetUid||m.targetUid===uid).map(({targetUid,...m})=>({...m,reported:!!reports[m.id]?.reporters?.[uid]})),blocked:!admin&&event.chatModeration?.[uid]===true,...(admin?{reports:pendingReports(event,id).map(({reporters,...r})=>({...r,count:Object.keys(reporters||{}).length})).sort((a,b)=>a.createdAt-b.createdAt)}:{})}};
 }
 export function chatAction(root,{uid,admin=false,groupId,text,id,now,action="send",targetUid,messageId,gameId,tour}){
  if(safetyCuts(root).chat)return fail("chat_paused");
@@ -91,7 +93,7 @@ export function chatAction(root,{uid,admin=false,groupId,text,id,now,action="sen
   const row={id,author:"ADMIN",uid,admin:true,date:now,text:"Merci de valider votre vote !",targetUid,kind:"vote_reminder",gameId,tour};
   const existing=event.chats?.[roomId]||{};
   if(Object.hasOwn(existing,id))return fail("conflict");
-  const retained=[...Object.values(existing),row].sort((a,b)=>a.date-b.date||a.id.localeCompare(b.id)).slice(-120);
+  const retained=[...Object.values(existing),row].sort((a,b)=>a.date-b.date||a.id.localeCompare(b.id)).slice(-CHAT_HISTORY_LIMIT);
   return {state:store(root,{...event,chats:{...event.chats,[roomId]:Object.fromEntries(retained.map(m=>[m.id,m]))}}),result:{accepted:true,messageId:id}};
  }
  if(action==="block"||action==="unblock"){
@@ -103,7 +105,7 @@ export function chatAction(root,{uid,admin=false,groupId,text,id,now,action="sen
  const existing=event.chats?.[roomId]||{};
  if(existing[id])return fail("conflict");
  const row={id,author:admin?"ADMIN":group.pseudo,uid,admin,date:now,text:message,...(action==="warn"?{targetUid}:{})};
- const retained=[...Object.values(existing),row].sort((a,b)=>a.date-b.date||a.id.localeCompare(b.id)).slice(-120);
+ const retained=[...Object.values(existing),row].sort((a,b)=>a.date-b.date||a.id.localeCompare(b.id)).slice(-CHAT_HISTORY_LIMIT);
  const chats={...event.chats,[roomId]:Object.fromEntries(retained.map(m=>[m.id,m]))};
  return {state:store(root,{...event,chats}),result:{accepted:true}};
 }
@@ -138,7 +140,8 @@ export function remindNonVoters(root,{uid,admin=false,gameId,tour,id,now}){
  const chats={...event.chats};
  for(const [roomId,rowsToAdd] of additions){
   // Keep all newly sent reminders even if many messages share the same timestamp.
-  const retained=rows(event,roomId).slice(-(120-rowsToAdd.length)).concat(rowsToAdd);
+  const remaining=Math.max(0,CHAT_HISTORY_LIMIT-rowsToAdd.length);
+  const retained=(remaining?rows(event,roomId).slice(-remaining):[]).concat(rowsToAdd).slice(-CHAT_HISTORY_LIMIT);
   chats[roomId]=Object.fromEntries(retained.map(m=>[m.id,m]));
  }
  return {state:receipts.length?store(root,{...event,chats}):root,result:{accepted:true,sent:receipts.length,skipped,eligible,receipts}};

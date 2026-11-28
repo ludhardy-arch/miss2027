@@ -1,3 +1,4 @@
+import {safetyCuts,changeSafetyCuts} from "./safetyCuts.mjs";
 import http from "node:http";
 import {randomBytes,randomUUID,createHash,scrypt,timingSafeEqual} from "node:crypto";
 import {promisify} from "node:util";
@@ -240,9 +241,16 @@ const server=http.createServer(async(req,res)=>{
     const isAdmin=user.uid==="fma5bvfcCRYoS1kBf0CUFdBVowJ3"&&user.firebase?.sign_in_provider==="google.com";
     if(!admitGlobal(isAdmin?"admin":req.method==="GET"?"read":"write")||limited("user:"+uid,30))return reply(res,429,{error:"too_many_requests"});
     await ensureScheduledOpening();
+    if(req.method==="POST"&&url.pathname==="/admin/safety-cuts"){
+      if(!isAdmin)return reply(res,403,{error:"admin_required"});
+      const b=await body(req);
+      const result=await directRootChange(root=>changeSafetyCuts(root,b));
+      return reply(res,result.status,result.body);
+    }
     if(req.method==="GET"&&url.pathname==="/admin/chat/alerts"){
       if(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
-      const rooms=adminAlertDirectory(await readCache.get());
+      const root=await readCache.get();
+      const rooms=safetyCuts(root).chat?[]:adminAlertDirectory(root);
       if(rooms.length)console.log("TEST_ADMIN_ALERT_READ "+JSON.stringify({rooms:rooms.length,total:rooms.reduce((n,r)=>n+r.count,0)}));
       return reply(res,200,{rooms});
     }

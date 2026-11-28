@@ -27,7 +27,21 @@ test("1000 concurrent ballots persist once in bounded batches, without lost vote
  const out=await Promise.all(Object.keys(membership).map(uid=>q.enqueue(ballot(uid))));
  assert.ok(out.every(x=>x.status===200&&x.body.accepted));assert.equal(Object.keys(root.events.miss2027.votes).length,1000);assert.equal(writes,16);
  const duplicate=await q.enqueue(ballot("u1"));assert.equal(duplicate.body.alreadyRecorded,true);
- root={...root,rooms:{miss2027:{...root.rooms.miss2027,votesOpen:false}}};const closed=await q.enqueue(ballot("u2"));assert.equal(closed.body.error,"votes_closed");
+ // Closing voting must reject a NEW ballot, while acknowledging a durable duplicate.
+ root={...root,rooms:{miss2027:{...root.rooms.miss2027,votesOpen:false}}};
+ const beforeCloseWrites=writes;
+ const replay=await q.enqueue(ballot("u2"));
+ assert.equal(replay.status,200);assert.equal(replay.body.alreadyRecorded,true);
+ const changed=await q.enqueue(r=>castVote(r,{uid:"u2",gameId:"g",tour:1,selection:Array.from({length:12},(_,i)=>i+1),favorite:2,now:2}));
+ assert.equal(changed.body.error,"already_voted");
+ // Register a fixture entrant who has not voted, in the last non-full group.
+ const event=root.events.miss2027;
+ root={...root,events:{...root.events,miss2027:{...event,registration:{...event.registration,membership:{...event.registration.membership,late:"g33"},groups:{...event.registration.groups,g33:{...event.registration.groups.g33,members:{...event.registration.groups.g33.members,late:{pseudo:"late"}}}}},players:{...event.players,late:{groupId:"g33"}}}}};
+ const closed=await q.enqueue(ballot("late"));
+ assert.equal(closed.body.error,"votes_closed");
+ assert.equal(Object.keys(root.events.miss2027.votes).length,1000);
+ assert.equal(root.events.miss2027.votes.late,undefined);
+ assert.equal(writes,beforeCloseWrites);
 });
 test("batch retry respects a concurrent closing of votes",async()=>{
  let root={open:true,votes:[]},etag="a",writes=0;

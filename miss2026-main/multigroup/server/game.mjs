@@ -19,7 +19,7 @@ export function enterGame(root,{uid,now}){
  if(isExcluded(event.registration,uid))return fail("player_removed");
  if(!group)return fail("not_registered");
  if(!room?.gameId)return fail("game_unavailable");
- if(!entered&&room.connectionsOpen!==true)return fail("public_closed");
+ if(room.connectionsOpen!==true&&(!entered||room.finaleStarted!==true))return fail("public_closed");
  if(!entered&&room.finaleStarted===true)return fail("game_finished");
  const next=entered?event:{...event,players:{...event.players,[uid]:{groupId:group.id,enteredAt:now}}};
  return {state:stateWith(root,next),result:{group,gameId:String(room.gameId)}};
@@ -60,7 +60,7 @@ export function gameView(root,uid,trendCache=null){
      trendCache?.set(cacheKey,trend);
    }
  }
- return {result:{group,groups,finals,gameId:String(room.gameId),tour,votesOpen:room.votesOpen===true&&room.finaleStarted!==true,finaleStarted:room.finaleStarted===true,adminSelections:official,ownVote,final,safetyCuts:safetyCuts(root),trend}};
+ return {result:{group,groups,finals,gameId:String(room.gameId),tour,connectionsOpen:room.connectionsOpen===true,votesOpen:room.votesOpen===true&&room.finaleStarted!==true,finaleStarted:room.finaleStarted===true,adminSelections:official,ownVote,final,safetyCuts:safetyCuts(root),trend}};
 }
 export function castVote(root,{uid,gameId,tour,selection,favorite,now}){
  const {room,event,group,entered}=context(root,uid);

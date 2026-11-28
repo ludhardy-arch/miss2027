@@ -28,6 +28,10 @@
         },
         "adminSelections": {
           ".read": "auth != null && auth.uid === 'fma5bvfcCRYoS1kBf0CUFdBVowJ3' && auth.token.firebase.sign_in_provider === 'google.com'"
+        },
+        "safetyCuts": {
+          ".read": "auth != null",
+          ".write": false
         }
       }
     }

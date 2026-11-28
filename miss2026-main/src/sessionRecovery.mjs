@@ -27,3 +27,26 @@ export function sanitizeDraft(raw,tour,allowed){
  }
  return result;
 }
+
+ // A failed HTTP response does not prove the ballot was rejected.
+ export async function submitRecoverableVote(request,ballot){
+   try{
+     const result=await request("/game/vote",ballot);
+     if(result?.accepted===true)return result;
+     throw Error("Confirmation du vote absente.");
+   }catch(error){
+     // Do not resubmit automatically: verify the durable ballot first.
+     let state;
+     try{state=await request("/game/state");}catch{}
+     if(state?.gameId===ballot.gameId){
+       const saved=state.ownVote?.["tour"+ballot.tour];
+       if(Array.isArray(saved)){
+         if(JSON.stringify(saved)===JSON.stringify(ballot.selection)&&(ballot.tour!==1||state.ownVote.favorite===ballot.favorite))return {accepted:true,alreadyRecorded:true};
+         throw Object.assign(Error("Un autre vote est déjà enregistré pour ce tour."),{code:"already_voted"});
+       }
+       if(error?.code)throw error;
+     }
+     if(error?.code&&["invalid_vote","invalid_favorite","votes_closed","round_changed","game_changed","player_removed","not_registered","already_voted"].includes(error.code))throw error;
+     throw Object.assign(Error("Confirmation indisponible. Tes choix sont conservés sur cet appareil. Vérifie la connexion puis réessaie si les votes sont encore ouverts."),{code:"vote_unconfirmed"});
+   }
+ }

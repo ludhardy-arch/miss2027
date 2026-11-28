@@ -451,7 +451,7 @@ const server=http.createServer(async(req,res)=>{
       const entered=membershipIds(event.registration,uid).includes(event.players?.[uid]?.groupId);
       const groups=membershipViews(event.registration,uid).map(group=>({...group,entered,locked:locked(root),members:Object.entries(event.registration.groups[group.id].members||{}).map(([id,m])=>({...(group.isOwner?{id}:{}),pseudo:m.pseudo,isOwner:event.registration.groups[group.id].ownerUid===id}))}));
       const group=groups[0]||null;
-      return reply(res,200,{removed:isExcluded(event.registration,uid),group,members:group?.members||[],groups,locked:locked(root),maxGroups:3,gameId:root?.rooms?.miss2027?.gameId?String(root.rooms.miss2027.gameId):null});
+      return reply(res,200,{removed:isExcluded(event.registration,uid),group,members:group?.members||[],groups,locked:locked(root),maxGroups:3,connectionsOpen:root?.rooms?.miss2027?.connectionsOpen===true,finaleStarted:root?.rooms?.miss2027?.finaleStarted===true,gameId:root?.rooms?.miss2027?.gameId?String(root.rooms.miss2027.gameId):null});
     }
     if(req.method==="POST"&&url.pathname==="/groups/public"){
       if(limited("public:"+uid,5))return reply(res,429,{error:"too_many_requests"});

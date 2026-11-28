@@ -1,3 +1,4 @@
+import {createUsageLedger} from "./usageLedger.mjs";
 import {createAuthGate} from "./authGate.mjs";
 import {safetyCuts,changeSafetyCuts} from "./safetyCuts.mjs";
 import http from "node:http";
@@ -103,7 +104,27 @@ async function atomic(operation,target=registry,verify=null){
 const ioStats={startedAt:Date.now(),reads:0,writes:0,conflicts:0,downloadedBytes:0,uploadedBytes:0};
 // Optional soft guard. Disabled until the owner chooses a threshold.
 const chatBudgetBytes=Math.max(0,Number(process.env.TEST_CHAT_READ_BUDGET_BYTES)||0);
-const chatBudgetReached=()=>chatBudgetBytes>0&&ioStats.downloadedBytes>=chatBudgetBytes;
+const ledgerEnabled=process.env.ENABLE_TEST_USAGE_LEDGER==="true";
+const usageRoot=getDatabase(app).ref("_ops/miss2027Usage");
+let sdkSnapshotEstimate=0,lastSdkDigest="";
+const usageLedger=createUsageLedger({
+ load:async()=> (await usageRoot.get()).val(),
+ save:async value=>{await usageRoot.child(usageBoot).set(value);},
+ current:()=>({rest:ioStats.downloadedBytes,sdk:sdkSnapshotEstimate}),
+ chatBytes:Math.max(0,Number(process.env.TEST_USAGE_CHAT_PAUSE_BYTES)||0),
+ trendsBytes:Math.max(0,Number(process.env.TEST_USAGE_TRENDS_PAUSE_BYTES)||0)
+});
+const usageBoot=randomUUID();
+function trackSdkSnapshot(root){
+ if(!ledgerEnabled)return;
+ // Upper estimate of logical snapshot payload, not wire bytes or billing.
+ // Exclude our own checkpoint metadata to prevent a self-triggered ledger loop.
+ const raw=JSON.stringify({rooms:root?.rooms,events:root?.events});
+ const digest=createHash("sha256").update(raw).digest("hex");
+ if(digest!==lastSdkDigest){lastSdkDigest=digest;sdkSnapshotEstimate+=Buffer.byteLength(raw);}
+}
+const chatBudgetReached=()=>chatBudgetBytes>0&&ioStats.downloadedBytes>=chatBudgetBytes||
+ ledgerEnabled&&(!usageLedger.status().ready||!usageLedger.status().healthy||usageLedger.status().chatExceeded||usageLedger.status().trendsExceeded);
 async function measuredJson(response){
  const raw=await response.text();ioStats.downloadedBytes+=Buffer.byteLength(raw);
  return JSON.parse(raw);
@@ -154,7 +175,7 @@ async function changeBatch(operation,{chatOnly=false}={}){
   }finally{readCache.invalidate();}
 }
 const voteQueue=createVoteQueue(changeBatch);
-function loadStats(){return {...ioStats,cache:readCache.stats(),votes:voteQueue.stats(),memoryBytes:process.memoryUsage().rss,scope:"process_rest_payload_only",authGate:authGate.stats(),highCapacity,chatBudgetBytes,chatBudgetReached:chatBudgetReached()};}
+function loadStats(){return {...ioStats,cache:readCache.stats(),votes:voteQueue.stats(),memoryBytes:process.memoryUsage().rss,scope:"process_rest_payload_only",usage:ledgerEnabled?usageLedger.status():null,authGate:authGate.stats(),highCapacity,chatBudgetBytes,chatBudgetReached:chatBudgetReached()};}
 async function directReset(kind,id){
   const {read,write}=await directRootAccess();
   readCache.invalidate();
@@ -189,6 +210,31 @@ async function verifyTestFirebase(){
 }
 const ready=()=>Object.values(readiness).every(value=>value==="ok");
 void verifyTestFirebase();
+let usageInit=null,guardRunning=false,appliedGuard="";
+async function budgetTick(){
+ if(!ledgerEnabled||!registrationEnabled||!ready()||guardRunning)return;
+ guardRunning=true;
+ try{
+  if(!usageLedger.status().ready){
+   if(!usageInit)usageInit=usageLedger.initialize().catch(e=>{usageInit=null;throw e;});
+   await usageInit;
+  }
+  await usageLedger.checkpoint();
+  const usage=usageLedger.status();
+  const kind=usage.trendsExceeded?"all":usage.chatExceeded?"chat":"";
+  if(!kind||appliedGuard===kind)return;
+  const result=await directRootChange(root=>{
+   const gameId=root?.rooms?.miss2027?.gameId;
+   if(!gameId)return {code:"game_changed"};
+   const cuts=safetyCuts(root);
+   if(cuts.chat&&(kind==="chat"||cuts.trends))return {state:root,result:{accepted:true}};
+   return changeSafetyCuts(root,{gameId:String(gameId),kind,paused:true,confirmed:true});
+  });
+  if(result.status===200)appliedGuard=kind;
+ }catch{console.warn("TEST_USAGE_LEDGER_RETRY");}
+ finally{guardRunning=false;}
+}
+setInterval(()=>void budgetTick(),15000).unref();
 // Server clock, one-time persisted opening, catch-up on cold start.
 let openingHandled=false,openingJob=null,nextOpeningCheck=0;
 async function ensureScheduledOpening(){
@@ -246,6 +292,8 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==="POST"&&url.pathname==="/admin/safety-cuts"){
       if(!isAdmin)return reply(res,403,{error:"admin_required"});
       const b=await body(req);
+      const usage=usageLedger.status();
+      if(ledgerEnabled&&b.paused===false&&(usage.trendsExceeded||usage.chatExceeded&&(b.kind==="chat"||b.kind==="all")))return reply(res,409,{error:"usage_threshold_reached"});
       const result=await directRootChange(root=>changeSafetyCuts(root,b));
       return reply(res,result.status,result.body);
     }
@@ -272,6 +320,7 @@ const server=http.createServer(async(req,res)=>{
       const admin=url.pathname==="/admin/chat";
       if(admin&&(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com"))return reply(res,403,{error:"admin_required"});
       if(req.method==="GET"){
+        if(!admin&&chatBudgetReached())return reply(res,503,{error:"chat_budget_pause"});
         const view=chatView(await readCache.get({allowFetch:admin||!chatBudgetReached()}),{uid,admin,groupId:url.searchParams.get("groupId")});
         if(view.code)console.log("TEST_CHAT_READ "+JSON.stringify({status:403,error:view.code,admin}));
         return reply(res,view.code?403:200,view.code?{error:view.code}:chatDelta(view.result,{first:url.searchParams.get("first"),last:url.searchParams.get("last"),digest:url.searchParams.get("digest")}));
@@ -280,7 +329,7 @@ const server=http.createServer(async(req,res)=>{
         if(limited("chat:"+uid,12))return reply(res,429,{error:"too_many_requests"});
         const b=await body(req),id=randomUUID(),now=Date.now();
         const action=admin?(b.action||"send"):["report","report_room"].includes(b.action)?b.action:"send";
-        if(!admin&&action==="send"&&chatBudgetReached())return reply(res,503,{error:"chat_budget_pause"});
+        if(!admin&&chatBudgetReached())return reply(res,503,{error:"chat_budget_pause"});
         const operation=root=>chatAction(root,{uid,admin,groupId:b.groupId,text:b.text,id,now,action,targetUid:admin?b.targetUid:undefined,messageId:b.messageId,gameId:b.gameId,tour:b.tour});
         // Batch ordinary player messages with spare vote capacity. Moderation stays immediate.
         const result=await (!admin&&action==="send"?voteQueue.enqueueChat(operation):directRootChange(operation));
@@ -547,7 +596,7 @@ const server=http.createServer(async(req,res)=>{
     else res.end();
   }
 });
-if(process.env.ENABLE_TEST_CHAT_WEBSOCKET==="true")attachChatSocket(server,{origin:ORIGIN,auth:{verifyIdToken:(token)=>authGate.check(token)},rootRef:getDatabase(app).ref(),adminUid:"fma5bvfcCRYoS1kBf0CUFdBVowJ3",isReady:()=>registrationEnabled&&ready(),allowChatRead:()=>!chatBudgetReached(),maxClients:highCapacity?5000:1500});
+if(process.env.ENABLE_TEST_CHAT_WEBSOCKET==="true")attachChatSocket(server,{origin:ORIGIN,auth:{verifyIdToken:(token)=>authGate.check(token)},rootRef:getDatabase(app).ref(),adminUid:"fma5bvfcCRYoS1kBf0CUFdBVowJ3",isReady:()=>registrationEnabled&&ready(),allowChatRead:()=>!chatBudgetReached(),onSnapshot:trackSdkSnapshot,maxClients:highCapacity?5000:1500});
 server.requestTimeout=15000;
 server.headersTimeout=10000;
 server.listen(Number(process.env.PORT||3000),"0.0.0.0");

@@ -1,4 +1,4 @@
-import test from "node:test";import assert from "node:assert/strict";import {restoredPlayer,contestAccessClosed,draftKeys,readSaved,writeSaved,sanitizeDraft} from "../../src/sessionRecovery.mjs";
+import test from "node:test";import assert from "node:assert/strict";import {restoredPlayer,contestAccessClosed,submitRecoverableVote,draftKeys,readSaved,writeSaved,sanitizeDraft} from "../../src/sessionRecovery.mjs";
 const store=()=>{const data=new Map();return {getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};};
 test("server membership restores a player with no cached profile; non-member and intentional exit stay out",()=>{
  const group={entered:true,id:"g",name:"Famille",pseudo:"A"};
@@ -33,4 +33,16 @@ test("closed connections return entered players to lobby even after reload, but 
  assert.equal(contestAccessClosed({...data,finaleStarted:true}),false);
  assert.equal(restoredPlayer("uid",{...data,finaleStarted:true}).groupId,"g");
  assert.equal(contestAccessClosed({}),false);
+});
+
+test("lost vote acknowledgment: verify durable vote without submitting twice",async()=>{
+ const ballot={gameId:"g",tour:1,selection:[1,2,3,4,5,6,7,8,9,10,11,12],favorite:4};
+ let calls=[];
+ const result=await submitRecoverableVote(async(path,body)=>{
+   calls.push(path);if(path==="/game/vote"){assert.deepEqual(body,ballot);throw Error("network lost");}
+   return {gameId:"g",tour:2,ownVote:{tour1:ballot.selection,favorite:4}};
+ },ballot);
+ assert.equal(result.accepted,true);assert.deepEqual(calls,["/game/vote","/game/state"]);
+ await assert.rejects(submitRecoverableVote(async()=>{throw Error("offline")},ballot),{code:"vote_unconfirmed"});
+ await assert.rejects(submitRecoverableVote(async(path)=>{if(path==="/game/vote")throw Error("offline");return {gameId:"other",ownVote:{tour1:ballot.selection,favorite:4}}},ballot),{code:"vote_unconfirmed"});
 });

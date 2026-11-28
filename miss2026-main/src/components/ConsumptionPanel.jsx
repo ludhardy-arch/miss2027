@@ -16,7 +16,13 @@ export default function ConsumptionPanel({stats,error}){
  const accent=color[value?.level||"unknown"];
  const progress=value?.total===null||!value?0:Math.min(100,value.total/20*100);
  const updateRate=e=>{const v=e.target.value;setRate(v);if(Number(v)>0&&Number(v)<=5)try{localStorage.setItem("miss2027-cost-eur-usd",v);}catch{}};
- return <section className="regie-panel" aria-label="Consommation et budget" style={{margin:"12px 0",padding:14,border:"1px solid #72b4ff",display:"grid",gap:12}}>
+ const summaryAmount=validRate&&value?.total!=null?currency(value.total):"—";
+ return <details className="regie-panel regie-chat-fold" aria-label="Consommation et budget">
+  <summary>
+   <span>📊 Consommation</span>
+   <strong title={stale?"Dernière estimation disponible, données à confirmer":"Coût variable estimé"} aria-label={stale?"Dernière estimation disponible : "+summaryAmount:"Coût variable estimé : "+summaryAmount} style={{marginLeft:"auto",whiteSpace:"nowrap",color:stale||!validRate?color.unknown:accent,fontSize:"clamp(17px,5vw,22px)",fontVariantNumeric:"tabular-nums"}}>{summaryAmount}</strong>
+  </summary>
+  <div className="regie-chat-fold-content" style={{display:"grid",gap:12}}>
   <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",gap:6}}>
    <h2 style={{margin:0,fontSize:17,color:"#e4f0ff"}}>📊 CONSOMMATION EN DIRECT</h2>
    <span style={{fontSize:12,color:stale?"#ffd28b":"#77edb0"}}>{stale?"● Données à confirmer":"● Actualisation 10 s"}</span>
@@ -51,5 +57,6 @@ export default function ConsumptionPanel({stats,error}){
    </details>
    <small style={{color:"#d1def3",lineHeight:1.4}}>Estimation partielle hors franchises, taxes, abonnements, stockage, trafic statique (photos), accès Firebase directs et frais réseau non mesurés. Les compteurs de session repartent à zéro au redémarrage. Ce n'est ni la facture réelle ni un plafond garanti.</small>
   </>}
- </section>;
+  </div>
+ </details>;
 }

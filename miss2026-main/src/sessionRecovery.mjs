@@ -1,6 +1,7 @@
 // Cache is a convenience, never authority for identity or committed votes.
+export function contestAccessClosed(data){return data?.connectionsOpen===false&&data?.finaleStarted!==true;}
 export function restoredPlayer(uid,data,manualExit=false){
- if(!uid||manualExit||!data?.group?.entered||!data.group.id||!data.gameId)return null;
+ if(!uid||manualExit||contestAccessClosed(data)||!data?.group?.entered||!data.group.id||!data.gameId)return null;
  return {role:"player",uid,pseudo:data.group.pseudo,groupId:data.group.id,groupName:data.group.name,gameId:String(data.gameId)};
 }
 export function draftKeys(gameId,tour,uid){

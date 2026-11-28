@@ -5,7 +5,7 @@ import {gameView} from "./game.mjs";
 import {chatFrame} from "../../src/chatFrame.mjs";
 
 // Test-only read transport. All mutations still use the existing authenticated HTTP API.
-export function attachChatSocket(server,{origin,auth,rootRef,adminUid,isReady,allowChatRead=()=>true,onSnapshot=()=>{},maxClients=1500}){
+export function attachChatSocket(server,{origin,auth,rootRef,adminUid,isReady,allowChatRead=()=>true,onSnapshot=()=>{},onSendBytes=()=>{},maxClients=1500}){
  const wss=new WebSocketServer({noServer:true,maxPayload:16384,perMessageDeflate:false});
  const sessions=new Map(),perUid=new Map();
  let root=null,loaded=false,observing=false,timer=null,gameTimer=null,authJobs=0,gameKey=null;
@@ -26,7 +26,7 @@ export function attachChatSocket(server,{origin,auth,rootRef,adminUid,isReady,al
    const payload=JSON.stringify(v.code?{type:"game_error",code:v.code}:{type:"game",view:v.result});
    if(payload===s.previous)return;
    if(ws.bufferedAmount>256*1024)return close(ws,1013);
-   try{ws.send(payload);s.previous=payload;}catch{ws.terminate();}
+   try{ws.send(payload);onSendBytes(Buffer.byteLength(payload));s.previous=payload;}catch{ws.terminate();}
    return;
   }
   if(safetyCuts(root).chat)return close(ws,1008);
@@ -37,7 +37,7 @@ export function attachChatSocket(server,{origin,auth,rootRef,adminUid,isReady,al
   const frame=chatFrame(s.previous,v.result);
   if(!frame)return;
   if(ws.bufferedAmount>256*1024)return close(ws,1013);
-  try{ws.send(JSON.stringify(frame));s.previous=v.result;}catch{ws.terminate();}
+  try{const payload=JSON.stringify(frame);ws.send(payload);onSendBytes(Buffer.byteLength(payload));s.previous=v.result;}catch{ws.terminate();}
  }
  function flush(){
   timer=null;

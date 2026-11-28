@@ -1,4 +1,4 @@
-import test from "node:test";import assert from "node:assert/strict";import {restoredPlayer,draftKeys,readSaved,writeSaved,sanitizeDraft} from "../../src/sessionRecovery.mjs";
+import test from "node:test";import assert from "node:assert/strict";import {restoredPlayer,contestAccessClosed,draftKeys,readSaved,writeSaved,sanitizeDraft} from "../../src/sessionRecovery.mjs";
 const store=()=>{const data=new Map();return {getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};};
 test("server membership restores a player with no cached profile; non-member and intentional exit stay out",()=>{
  const group={entered:true,id:"g",name:"Famille",pseudo:"A"};
@@ -22,4 +22,15 @@ test("blocked local storage falls back to session storage and invalid drafts are
  assert.equal(writeSaved([bad,session],"x",[1,1,99,2]),true);
  assert.deepEqual(sanitizeDraft(readSaved([bad,session],"x",[]),1,[1,2]),[1,2]);
  assert.deepEqual(sanitizeDraft({1:1,2:1,3:8,99:2},3,[1,2,3]),{1:1});
+});
+
+test("closed connections return entered players to lobby even after reload, but never block final show",()=>{
+ const data={group:{entered:true,id:"g",name:"Famille",pseudo:"A"},gameId:"123",connectionsOpen:false,finaleStarted:false};
+ assert.equal(contestAccessClosed(data),true);
+ assert.equal(restoredPlayer("uid",data),null);
+ assert.equal(contestAccessClosed({...data,connectionsOpen:true}),false);
+ assert.equal(restoredPlayer("uid",{...data,connectionsOpen:true}).groupId,"g");
+ assert.equal(contestAccessClosed({...data,finaleStarted:true}),false);
+ assert.equal(restoredPlayer("uid",{...data,finaleStarted:true}).groupId,"g");
+ assert.equal(contestAccessClosed({}),false);
 });

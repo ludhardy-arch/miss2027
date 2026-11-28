@@ -70,7 +70,7 @@ async function matches(password,encoded) {
   const candidate=await hash(password,encoded.split(":")[0]);
   return timingSafeEqual(Buffer.from(candidate),Buffer.from(encoded));
 }
-function reply(res,status,body){res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});res.end(JSON.stringify(body));}
+function reply(res,status,body){const payload=JSON.stringify(body);ioStats.apiReplyBytes+=Buffer.byteLength(payload);ioStats.apiReplies++;res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});res.end(payload);}
 async function body(req){
   if(!/^application\/json(?:;|$)/i.test(req.headers["content-type"]||""))throw Object.assign(Error("invalid_content_type"),{status:415});
   const chunks=[];let size=0;
@@ -89,7 +89,7 @@ async function atomic(operation,target=registry,verify=null){
   if(verify){const snapshot=tx.snapshot.val();if(!verify(snapshot))return {status:409,body:{error:"reset_not_verified"}};return {status:200,body:{...outcome.result,verified:true,remaining:registrationCounts(snapshot)}};}
   return {status:200,body:outcome.result};
 }
-const ioStats={startedAt:Date.now(),reads:0,writes:0,conflicts:0,downloadedBytes:0,uploadedBytes:0};
+const ioStats={startedAt:Date.now(),reads:0,writes:0,conflicts:0,downloadedBytes:0,uploadedBytes:0,apiReplyBytes:0,apiReplies:0,socketReplyBytes:0};
 // Optional soft guard. Disabled until the owner chooses a threshold.
 const chatBudgetBytes=Math.max(0,Number(process.env.TEST_CHAT_READ_BUDGET_BYTES)||0);
 const chatBudgetReached=()=>chatBudgetBytes>0&&ioStats.downloadedBytes>=chatBudgetBytes;
@@ -125,7 +125,7 @@ async function directRootChange(operation,verify){
   finally{readCache.invalidate();}
 }
 const voteQueue=createVoteQueue(directRootChange);
-function loadStats(){return {...ioStats,cache:readCache.stats(),votes:voteQueue.stats(),memoryBytes:process.memoryUsage().rss,scope:"process_rest_payload_only",chatBudgetBytes,chatBudgetReached:chatBudgetReached()};}
+function loadStats(){return {...ioStats,sampledAt:Date.now(),cache:readCache.stats(),votes:voteQueue.stats(),memoryBytes:process.memoryUsage().rss,scope:"process_rest_payload_only",chatBudgetBytes,chatBudgetReached:chatBudgetReached()};}
 async function directReset(kind,id){
   const {read,write}=await directRootAccess();
   readCache.invalidate();

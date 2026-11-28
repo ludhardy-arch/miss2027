@@ -9,6 +9,7 @@ export const AppContext = createContext();
 
 export function AppProvider({ children }) {
   const [players, setPlayers] = useState({});
+  const [safetyCuts,setSafetyCuts]=useState(null);
   const [adminSelections, setAdminSelections] = useState({
     tour1: [],
     tour2: [],
@@ -38,10 +39,12 @@ export function AppProvider({ children }) {
       setDemoLoaded(false);
       setConnectionsError("");
       setPlayers({});
+      setSafetyCuts(null);
       setAdminSelections({tour1:[],tour2:[],tour3:[]});
       if (!firebaseUser) return;
 
       const subscriptions = [
+        onValue(ref(database,"rooms/miss2027/safetyCuts"),snap=>{const v=snap.val()||{};setSafetyCuts({chat:v.chat===true,trends:v.trends===true});},()=>setSafetyCuts(null)),
         onValue(ref(database, "rooms/miss2027/demoEnabled"),
           (snap) => { setDemoEnabled(snap.val() !== false); setDemoLoaded(true); },
           (error) => { setDemoEnabled(false); setDemoLoaded(false); console.error("Demo setting sync:", error); }),
@@ -162,6 +165,7 @@ export function AppProvider({ children }) {
     <AppContext.Provider
       value={{
         players,
+        safetyCuts,
         adminSelections,
         votesOpen,
         connectionsOpen,

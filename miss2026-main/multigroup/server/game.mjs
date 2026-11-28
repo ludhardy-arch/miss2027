@@ -67,17 +67,19 @@ export function castVote(root,{uid,gameId,tour,selection,favorite,now}){
  if(isExcluded(event.registration,uid))return fail("player_removed");
  if(!group||!entered)return fail("not_registered");
  if(!room?.gameId||String(room.gameId)!==gameId)return fail("game_changed");
- if(![1,2,3].includes(tour)||Number(room.tour||1)!==tour)return fail("round_changed");
- if(room.votesOpen!==true||room.finaleStarted===true)return fail("votes_closed");
- const allowed=tour===1?ids:list(room.adminSelections?.["tour"+(tour-1)]);
- const needed=tour===1?12:5;
- if(!Array.isArray(selection)||selection.length!==needed||new Set(selection).size!==needed||selection.some(id=>!Number.isInteger(id)||!ids.includes(id)||!allowed.includes(id)))return fail("invalid_vote");
- if(tour===1&&(!Number.isInteger(favorite)||!selection.includes(favorite)))return fail("invalid_favorite");
+ if(![1,2,3].includes(tour))return fail("round_changed");
  const key="tour"+tour,old=event.votes?.[uid]||{};
  if(old[key]){
    const same=JSON.stringify(list(old[key]))===JSON.stringify(selection)&&(tour!==1||old.favorite===favorite);
    return same?{state:root,result:{accepted:true,alreadyRecorded:true}}:fail("already_voted");
  }
+ if(Number(room.tour||1)!==tour)return fail("round_changed");
+ if(room.votesOpen!==true||room.finaleStarted===true||room.connectionsOpen===false)return fail("votes_closed");
+ const allowed=tour===1?ids:list(room.adminSelections?.["tour"+(tour-1)]);
+ const needed=tour===1?12:5;
+ if(!Array.isArray(selection)||selection.length!==needed||new Set(selection).size!==needed||selection.some(id=>!Number.isInteger(id)||!ids.includes(id)||!allowed.includes(id)))return fail("invalid_vote");
+ if(tour===1&&(!Number.isInteger(favorite)||!selection.includes(favorite)))return fail("invalid_favorite");
+
  const vote={...old,[key]:selection,...(tour===1?{favorite}:{}),updatedAt:now};
  const next={...event,votes:{...event.votes,[uid]:vote}};
  return {state:stateWith(root,next),result:{accepted:true}};

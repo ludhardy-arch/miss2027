@@ -4,7 +4,7 @@ import {chatView} from "./chat.mjs";
 import {chatFrame} from "../../src/chatFrame.mjs";
 
 // Test-only read transport. All mutations still use the existing authenticated HTTP API.
-export function attachChatSocket(server,{origin,auth,rootRef,adminUid,isReady,allowChatRead=()=>true,maxClients=1500}){
+export function attachChatSocket(server,{origin,auth,rootRef,adminUid,isReady,allowChatRead=()=>true,onSnapshot=()=>{},maxClients=1500}){
  const wss=new WebSocketServer({noServer:true,maxPayload:16384,perMessageDeflate:false});
  const sessions=new Map(),perUid=new Map();
  let root=null,loaded=false,observing=false,timer=null,authJobs=0;
@@ -35,6 +35,7 @@ export function attachChatSocket(server,{origin,auth,rootRef,adminUid,isReady,al
  function onRoot(snapshot){
   if(!observing)return;
   root=snapshot.val();loaded=true;
+  onSnapshot(root);
   if(timer===null)timer=setTimeout(flush,150);
  }
  function onRootError(){
@@ -86,7 +87,7 @@ export function attachChatSocket(server,{origin,auth,rootRef,adminUid,isReady,al
     sessions.set(ws,session);perUid.set(user.uid,(perUid.get(user.uid)||0)+1);
     clearTimeout(timeout);
     // Refresh identity periodically and never outlive the supplied token.
-    expiry=setTimeout(()=>close(ws,1000),Math.max(1,Math.min(600000,user.exp*1000-Date.now())));
+    expiry=setTimeout(()=>close(ws,1000),Math.max(1,Math.min(480000+Math.random()*120000,user.exp*1000-Date.now())));
     start();
     if(loaded)publish(ws,session);
    }catch{close(ws,1008);}

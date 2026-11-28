@@ -123,7 +123,7 @@ export default function Admin({ user, setUser }) {
     }catch(e){reportActionError(e);}finally{setRemoving(null);}
   }
   async function remindAllNonVoters(){
-    if(reminderBusy||!votesOpen||finaleStarted||!nationalView||gameId==="loading"||totalPlayers===votedCount)return;
+    if(cuts?.chat||reminderBusy||!votesOpen||finaleStarted||!nationalView||gameId==="loading"||totalPlayers===votedCount)return;
     setReminderBusy(true);setReminderFeedback(null);
     const scope=String(gameId)+":"+tour;
     try{
@@ -443,7 +443,8 @@ export default function Admin({ user, setUser }) {
           <span>Votes en attente : <b>{nationalView.loadStats.votes.pending}</b> · Lots de votes : <b>{nationalView.loadStats.votes.batches}</b></span>
           <span>Mémoire du serveur : <b>{(nationalView.loadStats.memoryBytes/1048576).toFixed(1)} Mio</b></span>
           <span>Protection chat : <b>{nationalView.loadStats.chatBudgetReached?"Seuil atteint":nationalView.loadStats.chatBudgetBytes>0?"Seuil "+(nationalView.loadStats.chatBudgetBytes/1e6).toFixed(0)+" Mo":"Non configurée"}</b></span>
-          <small className="regie-muted">Depuis le dernier redémarrage du serveur. Volume JSON reçu par l’API, hors connexions directes et surcoûts réseau. Ce n’est pas la facture Firebase ni un plafond de dépenses.</small>
+          {nationalView.loadStats.usage&&<><span>Suivi cumulé REST : <b>{(nationalView.loadStats.usage.rest/1e9).toFixed(3)} Go</b></span><span>Estimation haute des instantanés SDK : <b>{(nationalView.loadStats.usage.sdk/1e9).toFixed(3)} Go</b></span><span>Protection automatique : <b>{!nationalView.loadStats.usage.ready||!nationalView.loadStats.usage.healthy?"Suivi indisponible":nationalView.loadStats.usage.trendsExceeded?"Chat et tendances en pause":nationalView.loadStats.usage.chatExceeded?"Chat en pause":"Surveillance active"}</b></span></>}
+          <small className="regie-muted">Compteur REST depuis le démarrage ; le suivi cumulé est optionnel. L'estimation SDK est prudente et ne représente pas les octets facturés. Les accès directs, les frais d'hébergement et la période depuis le dernier point de sauvegarde ne sont pas entièrement couverts. Ce n'est pas un plafond de dépenses.</small>
         </div>
       </details>}
 
@@ -492,7 +493,7 @@ export default function Admin({ user, setUser }) {
       </section>}
       {votesExpanded&&<section className="regie-expand"><h3>SUIVI DES VOTES · TOUR {tour}</h3>
       <div style={{margin:"10px 0 14px",display:"grid",gap:6}}>
-        <button type="button" className="regie-vote-reminder" disabled={reminderBusy||!nationalView||!votesOpen||finaleStarted||gameId==="loading"||totalPlayers===votedCount} onClick={()=>void remindAllNonVoters()} style={{width:"100%",boxSizing:"border-box",minHeight:54,padding:"12px 10px",background:"#9a273c",border:"1px solid #ff8793",borderRadius:12,color:"#fff",fontWeight:800,fontSize:15,opacity:(!votesOpen||finaleStarted||totalPlayers===votedCount)?0.55:1}}>
+        <button type="button" className="regie-vote-reminder" disabled={cuts?.chat||reminderBusy||!nationalView||!votesOpen||finaleStarted||gameId==="loading"||totalPlayers===votedCount} onClick={()=>void remindAllNonVoters()} style={{width:"100%",boxSizing:"border-box",minHeight:54,padding:"12px 10px",background:"#9a273c",border:"1px solid #ff8793",borderRadius:12,color:"#fff",fontWeight:800,fontSize:15,opacity:(!votesOpen||finaleStarted||totalPlayers===votedCount)?0.55:1}}>
           {reminderBusy?"Envoi des rappels…":"🔔 Alerter tous les non-votants"}{!reminderBusy&&nationalView&&" ("+(totalPlayers-votedCount)+")"}
         </button>
         {reminderFeedback?.scope===String(gameId)+":"+tour&&<p role="status" style={{color:"#a7ffd2",fontSize:13,margin:0,textAlign:"center"}}>{reminderFeedback.text}</p>}

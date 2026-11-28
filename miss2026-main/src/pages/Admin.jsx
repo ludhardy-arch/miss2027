@@ -55,10 +55,13 @@ export default function Admin({ user, setUser }) {
     adminSelections,
     gameId,
     finaleStarted,
+    safetyCuts:liveCuts,
   } = useContext(AppContext);
 
   const [controlBusy,setControlBusy]=useState(false);
   const [nationalView,setNationalView]=useState(null);
+  const [cutBusy,setCutBusy]=useState(false),[cutFeedback,setCutFeedback]=useState("");
+  const cuts=liveCuts||nationalView?.safetyCuts;
   const [nationalError,setNationalError]=useState("");
   const players=nationalView?.players||{};
   const [chatGroup,setChatGroup]=useState("");
@@ -78,12 +81,13 @@ export default function Admin({ user, setUser }) {
     catch(e){if(seq===alertSequence.current)setAlertError(e.message);}
   }
   useEffect(()=>{
+    if(cuts?.chat){setAlertDirectory(null);setAlertError("");return;}
     let active=true,busy=false;
     const poll=async()=>{if(!active||busy||document.visibilityState==="hidden")return;busy=true;try{await loadAlerts();}finally{busy=false;}};
     void poll();const timer=setInterval(poll,10000);
     window.addEventListener("online",poll);document.addEventListener("visibilitychange",poll);
     return()=>{active=false;alertSequence.current++;clearInterval(timer);window.removeEventListener("online",poll);document.removeEventListener("visibilitychange",poll);};
-  },[user.uid]);
+  },[user.uid,cuts?.chat]);
   function openAlertRoom(id){setChatExpanded(true);setChatGroup(id);requestAnimationFrame(()=>document.getElementById("regie-room-chat")?.scrollIntoView({behavior:"smooth",block:"start"}));}
   const unreadFor=id=>{const rows=chatSummary[id]?.messages||[],mark=readMarkers[id]||getReadMarker(user.uid,id);return mark?countUnread(rows,mark,user.uid):0;};
   useEffect(()=>{for(const [id,data] of Object.entries(chatSummary)){if(!getReadMarker(user.uid,id))saveReadMarker(user.uid,id,newest(data.messages,emptyMarker));}},[nationalView,user.uid]);
@@ -137,6 +141,18 @@ export default function Admin({ user, setUser }) {
     const data=await res.json();
     if(!res.ok)throw Error(({close_votes_first:"Ferme les votes avant de valider.",game_changed:"La partie a changé.",round_changed:"Le tour a changé.",invalid_vote:"Sélection officielle non valide.",invalid_member:"Ce joueur ne fait plus partie de ce groupe.",invalid_group:"Ce groupe n’existe plus.",membership_locked:"Suppression impossible après le début des votes. Remets d’abord le jeu à zéro.",confirmation_required:"Confirmation manquante.",group_delete_not_verified:"La suppression du groupe n’a pas pu être confirmée.",reset_not_verified:"La suppression n’a pas pu être vérifiée.",game_finished:"Les résultats sont déjà publiés.",votes_closed:"Les votes sont fermés.",already_voted:"Ce joueur a déjà validé son vote.",reminder_not_verified:"Le rappel n’a pas pu être confirmé.",clear_alert_not_verified:"L’effacement de l’alerte n’a pas pu être confirmé."})[data.error]||"Serveur de la régie indisponible.");
     return data;
+  }
+  async function toggleCut(kind,paused){
+    if(cutBusy||!cuts||!gameId||gameId==="loading")return;
+    const label=kind==="chat"?"tous les chats":kind==="trends"?"les tendances":"le chat et les tendances";
+    if(!window.confirm((paused?"Couper ":"Réactiver ")+label+" ? Les votes, inscriptions et résultats ne sont pas effacés."))return;
+    setCutBusy(true);setCutFeedback("");
+    try{
+      const result=await adminRequest("/admin/safety-cuts",{gameId:String(gameId),kind,paused,confirmed:true});
+      if(result.accepted!==true||!result.safetyCuts||(kind==="all"?result.safetyCuts.chat!==paused||result.safetyCuts.trends!==paused:result.safetyCuts[kind]!==paused))throw Error("Coupure non confirmée.");
+      setNationalView(old=>({...old,safetyCuts:result.safetyCuts}));
+      setCutFeedback(paused?"Coupure confirmée. Les votes restent actifs.":"Réactivation confirmée.");
+    }catch(e){setCutFeedback("Action non confirmée : "+e.message);}finally{setCutBusy(false);}
   }
   async function toggleControl(kind,open){
     if(controlBusy||!gameId||gameId==="loading")return;
@@ -400,6 +416,18 @@ export default function Admin({ user, setUser }) {
         <button type="button" className="regie-show" disabled={publishing||votesOpen||finaleStarted||!finalRankingValidated} onClick={()=>void launchShow()}><span>♛</span><b>SHOW FINAL</b><strong>{finaleStarted?"SHOW LANCÉ":publishing?"PUBLICATION…":"LANCER LE SHOW"}</strong></button>
       </div></section>
 
+      <details className="regie-panel" style={{margin:"12px 0",padding:14,border:"2px solid #e46b70"}}>
+        <summary style={{cursor:"pointer",fontWeight:800,color:"#ffb3b3"}}>🛑 COUPURES DE SÉCURITÉ {cuts?.chat||cuts?.trends?" · ACTIVES":""}</summary>
+        <div style={{display:"grid",gap:10,marginTop:14}}>
+          <p className="regie-muted">Réduire les fonctions non essentielles sans fermer les votes ni effacer de données.</p>
+          {["chat","trends"].map(kind=><button key={kind} type="button" disabled={!cuts||cutBusy||gameId==="loading"} style={{background:cuts?.[kind]?"#176849":"#a32635",color:"white",padding:12}} onClick={()=>void toggleCut(kind,!cuts[kind])}>{cuts?.[kind]?"RÉACTIVER":"COUPER"} {kind==="chat"?"TOUS LES CHATS":"LES TENDANCES"} · {cuts?cuts[kind]?"COUPÉ":"ACTIF":"ÉTAT INCONNU"}</button>)}
+          <button type="button" disabled={!cuts||cutBusy||(cuts.chat&&cuts.trends)} style={{background:"#8b1725",color:"white",padding:12}} onClick={()=>void toggleCut("all",true)}>MODE ÉCONOMIE · COUPER CHAT + TENDANCES</button>
+          <button type="button" disabled={!cuts||cutBusy||(!cuts.chat&&!cuts.trends)} onClick={()=>void toggleCut("all",false)}>Rétablir chat + tendances</button>
+          <button type="button" disabled={controlBusy||gameId==="loading"||!connectionsOpen} onClick={()=>{if(window.confirm("Fermer les connexions au concours ? Les votes déjà ouverts restent indépendants."))void toggleControl("connections",false);}}>Fermer les connexions au concours</button>
+          <small className="regie-muted">Les résultats et votes restent indépendants. Les alertes budgétaires ne garantissent pas un plafond de facturation.</small>
+          {cutFeedback&&<p role="status">{cutFeedback}</p>}
+        </div>
+      </details>
       <section className="regie-kpis" aria-label="Statistiques du concours">
         <button type="button" className="regie-kpi" aria-expanded={groupsExpanded} onClick={()=>setGroupsExpanded(x=>!x)}><span className="regie-kpi-icon">♟</span><strong>{nationalView?groups.length:"…"}</strong><span>GROUPES CRÉÉS {groupsExpanded?"⌃":"⌄"}</span></button>
         <button type="button" className="regie-kpi" aria-expanded={votesExpanded} onClick={()=>setVotesExpanded(x=>!x)}><span className="regie-kpi-icon green">✓</span><strong>{nationalView?`${votedCount}/${totalPlayers}`:"…"}</strong><span>VOTES VALIDÉS {votesExpanded?"⌃":"⌄"}</span></button>
@@ -497,7 +525,8 @@ export default function Admin({ user, setUser }) {
 
       <details id="regie-room-chat" className="regie-panel regie-chat-fold" open={chatExpanded} onToggle={event=>setChatExpanded(event.currentTarget.open)}>
         <summary><span>💬 Chat des salles</span>{alertRooms.length>0&&<span className="regie-chat-fold-alert">{alertRooms.reduce((sum,g)=>sum+g.count,0)} alerte(s)</span>}</summary>
-        {chatExpanded&&<div className="regie-chat-fold-content">
+        {cuts?.chat&&<p role="status">Chat suspendu par la régie.</p>}
+        {chatExpanded&&!cuts?.chat&&<div className="regie-chat-fold-content">
         {alertDirectory!==null&&!alertError&&alertRooms.length===0&&<p className="regie-muted" role="status">Aucune alerte en attente.</p>}
         <label style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",marginTop:10}}>Choisir la salle <select aria-label="Choisir la salle" value={chatGroup} onChange={e=>setChatGroup(e.target.value)}><option value="">Sélectionner…</option>{chatRooms.map(([id,name])=><option key={id} value={id}>{alertCount(id)>0?"🔴 ":""}{name}{unreadFor(id)>0?" · "+unreadFor(id)+" nouveau(x)":""}{alertCount(id)>0?" · "+alertCount(id)+" alerte(s)":""}</option>)}</select></label>
         {alertRooms.length>0&&<div className="regie-chat-alerts">{alertRooms.map(g=><button type="button" key={g.id} className="regie-chat-alert-button" onClick={()=>setChatGroup(g.id)}>⚠ {g.name} · {g.count} alerte{g.count>1?"s":""}</button>)}</div>}

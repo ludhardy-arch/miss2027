@@ -460,6 +460,7 @@ export default function Login({ setUser }) {
         <RulesToggle open={showRules} controls="howto-rules" onToggle={()=>setShowRules(open=>!open)}>Comment jouer ?</RulesToggle>
         <div id="howto-rules" hidden={!showRules}>
       <section className="tv-howto tv-howto-v3" aria-label="Comment jouer" style={{ background: "linear-gradient(160deg, #231131, #18112d)", border: "1px solid #bc79be", color: "white", borderRadius: 22, padding: "18px 12px", marginBottom: 0, marginTop: 10, boxShadow: "0 10px 28px rgba(37,12,56,.23)" }}>
+        <div style={{textAlign:"center",padding:"13px 12px",marginBottom:14,borderRadius:14,background:"rgba(224,189,126,.10)",border:"1px solid #dfbe7b",color:"#ffe5ad",fontSize:15,lineHeight:1.5,fontWeight:700}}>Ce jeu de pronostics n’a aucune influence sur les votes officiels ni sur l’élection de Miss France à la télévision. C’est simplement un jeu convivial entre amis ou en famille !</div>
         <div style={{textAlign:"left",padding:"12px",marginBottom:14,borderRadius:14,background:"rgba(148,92,205,.17)",border:"1px solid #bc79be",fontSize:15,lineHeight:1.5}}>
           <div style={{fontWeight:800,color:"#f7acd7",marginBottom:8,textAlign:"center"}}>Deux façons de jouer :</div>
           <div style={{marginBottom:8}}>🌍 <strong>En salle publique :</strong> joue seul en rejoignant d’autres participants que tu ne connais pas.</div>

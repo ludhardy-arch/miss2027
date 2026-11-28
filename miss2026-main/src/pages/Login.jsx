@@ -40,7 +40,7 @@ async function groupRequest(path,body) {
 }
 
 export default function Login({ setUser }) {
-  const { connectionsOpen, connectionsLoaded, connectionsError, demoEnabled, demoLoaded, gameId } = useContext(AppContext);
+  const { connectionsOpen, connectionsLoaded, connectionsError, demoEnabled, demoLoaded, gameId, finaleStarted } = useContext(AppContext);
   const [showRules, setShowRules] = useState(false);
   const [pseudo, setPseudo] = useState("");
   const [entryMode, setEntryMode] = useState("home");
@@ -420,7 +420,7 @@ export default function Login({ setUser }) {
   const canEnter = connectionsLoaded && connectionsOpen && !connectionsError;
   function accessControl(isPublic, action, disabled=false, resume=false) {
     const label = isPublic ? "Rejoindre un groupe public et jouer" : "Accéder au concours";
-    if (canEnter || (resume && connectionsLoaded && !connectionsError)) return <button type="button" className="group-entry-green" onClick={action} disabled={disabled || pending}
+    if (canEnter || (resume && finaleStarted && connectionsLoaded && !connectionsError)) return <button type="button" className="group-entry-green" onClick={action} disabled={disabled || pending}
       style={{...greenButton,opacity:disabled || pending ? .55 : 1}}>{label}</button>;
     return <button type="button" className="group-entry-green group-entry-countdown" disabled
       aria-label={connectionsError ? "Impossible de vérifier les connexions" : !connectionsLoaded ? "Connexion au serveur en cours" : remaining.total > 0 ? label + " dans " + remaining.days + " jours, " + remaining.hours + " heures, " + remaining.minutes + " minutes et " + remaining.seconds + " secondes" : "En attente de l’administrateur"}>

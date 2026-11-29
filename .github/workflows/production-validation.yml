@@ -1,0 +1,28 @@
+name: Validation production Miss2027
+on:
+  push:
+    branches: [production-2027-preparation]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate public frontend and unit tests
+        working-directory: miss2026-main
+        env:
+          VITE_ADMIN_UID: placeholder-for-build-only
+        run: |
+          npm ci --no-fund
+          npm run build
+      - name: Validate backend
+        working-directory: miss2026-main/multigroup/server
+        run: |
+          npm ci --omit=dev --no-fund
+          node --check server.mjs
+          node --test *.test.mjs

@@ -2,6 +2,7 @@ import React,{useState} from "react";
 import {TEST_ORIGIN,testPlayerUrl,testPlayerUrls} from "../testPlayerSession.mjs";
 
 export default function TestPlayerControls(){
+ const [count,setCount]=useState(8);
  const [batch,setBatch]=useState([]);
  const [opened,setOpened]=useState(0);
  const [error,setError]=useState("");
@@ -28,9 +29,10 @@ export default function TestPlayerControls(){
    <details style={{marginTop:8,textAlign:"left",border:"1px solid #73659b",borderRadius:12,padding:10,background:"rgba(100,65,145,.15)"}}>
     <summary style={{cursor:"pointer",fontWeight:700}}>🧪 TEST — Plusieurs joueurs</summary>
     <p style={{fontSize:13,margin:"10px 0"}}>Chaque joueur possède sa propre session. Inscris-les normalement pour tester tous les parcours.</p>
-    <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
-     {[8,15].map(n=><button key={n} type="button" onClick={()=>createBatch(n)} style={{fontSize:13,padding:"10px 14px"}}>Créer {n} joueurs</button>)}
-    </div>
+    <label style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,fontWeight:700}} htmlFor="test-player-count">Nombre de joueurs <span style={{fontSize:23,color:"#e7d0ff"}}>{count}</span></label>
+    <input id="test-player-count" type="range" min={1} max={20} step={1} value={count} onChange={e=>setCount(Number(e.target.value))} style={{width:"100%",accentColor:"#ae82e4",margin:"10px 0"}}/>
+    <div style={{display:"flex",justifyContent:"space-between",fontSize:12,marginBottom:12}}><span>1</span><span>20</span></div>
+    <button type="button" onClick={()=>createBatch(count)} style={{fontSize:14,padding:"12px 16px",width:"100%"}}>Créer {count} {count===1?"joueur":"joueurs"}</button>
     {error&&<p role="alert">{error}</p>}
     {batch.length>0&&<>
      <p role="status" style={{fontSize:13}}>{batch.length} sessions préparées. {opened} onglet(s) lancé(s). {opened<batch.length?"Le navigateur a pu bloquer certains onglets : utilise les liens ci-dessous.":"Tu peux retrouver chaque session avec son lien."}</p>

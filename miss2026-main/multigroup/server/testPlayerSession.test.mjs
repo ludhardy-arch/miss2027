@@ -39,8 +39,8 @@ test("admin recovery never accepts player, anonymous or custom-token identity",(
  assert.equal(authorizedAdmin(null,"a","google.com"),false);
 });
 
-test("batch launcher generates eight or fifteen separate persistent player namespaces only on test origin",()=>{
- for(const count of [8,15]){
+test("batch launcher generates one to twenty separate persistent player namespaces only on test origin",()=>{
+ for(const count of Array.from({length:20},(_,i)=>i+1)){
   let i=0;const makeId=()=>`00000000-0000-4000-8000-${String(++i).padStart(12,"0")}`;
   const urls=testPlayerUrls(adminSessionUrl(TEST_ORIGIN),count,makeId);
   assert.equal(urls.length,count);
@@ -48,6 +48,6 @@ test("batch launcher generates eight or fifteen separate persistent player names
   assert.ok(urls.every(url=>sessionAppName(url).startsWith("test-player-")&&new URL(url).hash==="#/login"));
  }
  assert.deepEqual(testPlayerUrls("https://miss2027.onrender.com",8,()=>a),[]);
- assert.deepEqual(testPlayerUrls(TEST_ORIGIN,100,()=>a),[]);
+ for(const n of [0,21,100,1.5,"8",NaN])assert.deepEqual(testPlayerUrls(TEST_ORIGIN,n,()=>a),[]);
  assert.deepEqual(testPlayerUrls(TEST_ORIGIN,8,()=>a),[]);
 });

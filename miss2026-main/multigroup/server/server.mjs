@@ -5,7 +5,7 @@ import {initializeApp,cert} from "firebase-admin/app";
 import {getAuth} from "firebase-admin/auth";
 import {getDatabase} from "firebase-admin/database";
 import {createGroup,joinGroup,searchGroups,registerPublic,membershipView,membershipViews,membershipIds,pseudoAvailable,normalizePseudo,groupNameAvailable,isExcluded} from "./registration.mjs";
-import {locked,ownerView,manageGroup,invitationView,acceptInvitation,removePlayer,restorePlayerRegistration,deleteGroup,verifyGroupDeleted} from "./management.mjs";
+import {locked,ownerView,manageGroup,invitationView,acceptInvitation,removePlayerFromGroup,pendingRejoins,restorePlayerRegistration,deleteGroup,verifyGroupDeleted} from "./management.mjs";
 import {chatView,chatAction,adminAlertDirectory,verifyRoomReport,remindNonVoters,verifyNonVoterReminders} from "./chat.mjs";
 import {resetContest,verifyReset,registrationCounts} from "./reset.mjs";
 import {conditionalWrite} from "./conditional.mjs";
@@ -317,7 +317,7 @@ const server=http.createServer(async(req,res)=>{
       if(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
       if(limited("admin-remove:"+uid,10))return reply(res,429,{error:"too_many_requests"});
       const b=await body(req),now=Date.now();
-      const result=await directRootChange(root=>removePlayer(root,{targetUid:b.targetUid,groupId:b.groupId,gameId:b.gameId,confirmed:b.confirmed,now}));
+      const result=await directRootChange(root=>removePlayerFromGroup(root,{targetUid:b.targetUid,groupId:b.groupId,gameId:b.gameId,confirmed:b.confirmed,now}));
       console.log("TEST_ADMIN_REMOVE "+JSON.stringify({status:result.status,error:result.body?.error||null,remaining:result.body?.remaining}));
       return reply(res,result.status,result.body);
     }
@@ -365,7 +365,7 @@ const server=http.createServer(async(req,res)=>{
       if(view.code)return reply(res,403,{error:view.code});
       const group=root.events.miss2027.registration.groups[view.result.group.id];
       const card=group.inviteCard?.digest===digest?openInvitation(cardKey,group.inviteCard,{groupId:view.result.group.id,ownerUid:group.ownerUid}):null;
-      return reply(res,200,{group:{...view.result.group,memberCount:Object.keys(group.members||{}).length},...(card?{password:card.password}:{})});
+      return reply(res,200,{group:{...view.result.group,memberCount:Object.keys(group.members||{}).length,rejoinRequired:!!group.removedMembers?.[uid],requestPending:!!group.removedMembers?.[uid]?.requestedAt},...(card?{password:card.password}:{})});
     }
     if(req.method==="POST"&&url.pathname==="/groups/invite/join"){
       if(uid==="fma5bvfcCRYoS1kBf0CUFdBVowJ3")return reply(res,403,{error:"admin_cannot_register"});
@@ -458,7 +458,7 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==="GET"&&url.pathname==="/groups/me"){
       const root=await readCache.get(),event=root?.events?.miss2027||{};
       const entered=membershipIds(event.registration,uid).includes(event.players?.[uid]?.groupId);
-      const groups=membershipViews(event.registration,uid).map(group=>({...group,entered,locked:locked(root),members:Object.entries(event.registration.groups[group.id].members||{}).map(([id,m])=>({...(group.isOwner?{id}:{}),pseudo:m.pseudo,isOwner:event.registration.groups[group.id].ownerUid===id}))}));
+      const groups=membershipViews(event.registration,uid).map(group=>({...group,entered,locked:locked(root),...(group.isOwner?{rejoinRequests:pendingRejoins(event.registration.groups[group.id])}:{}),members:Object.entries(event.registration.groups[group.id].members||{}).map(([id,m])=>({...(group.isOwner?{id}:{}),pseudo:m.pseudo,isOwner:event.registration.groups[group.id].ownerUid===id}))}));
       const group=groups[0]||null;
       return reply(res,200,{removed:isExcluded(event.registration,uid),group,members:group?.members||[],groups,locked:locked(root),maxGroups:3,connectionsOpen:root?.rooms?.miss2027?.connectionsOpen===true,finaleStarted:root?.rooms?.miss2027?.finaleStarted===true,gameId:root?.rooms?.miss2027?.gameId?String(root.rooms.miss2027.gameId):null});
     }
@@ -475,7 +475,7 @@ const server=http.createServer(async(req,res)=>{
       const query=url.searchParams.get("q");
       if(!validString(query,1,80))return reply(res,400,{error:"invalid_query"});
       const state=(await directRootRead())?.events?.miss2027?.registration;
-      return reply(res,200,{groups:searchGroups(state,query).filter(g=>!membershipIds(state,uid).includes(g.id)).map(g=>({...g,memberCount:Object.keys(state.groups[g.id].members||{}).length}))});
+      return reply(res,200,{groups:searchGroups(state,query).filter(g=>!membershipIds(state,uid).includes(g.id)).map(g=>({...g,memberCount:Object.keys(state.groups[g.id].members||{}).length,rejoinRequired:!!state.groups[g.id].removedMembers?.[uid],requestPending:!!state.groups[g.id].removedMembers?.[uid]?.requestedAt}))});
     }
     if(req.method==="POST"&&url.pathname==="/groups/create"){
       if(uid==="fma5bvfcCRYoS1kBf0CUFdBVowJ3")return reply(res,403,{error:"admin_cannot_register"});

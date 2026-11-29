@@ -90,6 +90,13 @@ export function joinGroup(state,{uid,id,pseudo,verifiedSecret,now,additional=fal
   if(g.secret!==verifiedSecret)return fail("invalid_password");
   if(Object.keys(g.members||{}).length>=PRIVATE_CAPACITY)return fail("group_full");
   const invalid=checkPseudo(s,pseudo,uid);if(invalid)return invalid;
+  const blocked=g.removedMembers?.[uid];
+  if(blocked){
+    if(!g.ownerUid)return fail("unavailable");
+    if(blocked.requestedAt)return {state:s,result:{id,name:g.name,requestPending:true}};
+    const group={...g,removedMembers:{...g.removedMembers,[uid]:{...blocked,pseudo,requestedAt:now||1}}};
+    return {state:{...s,groups:{...s.groups,[id]:group}},result:{id,name:g.name,requestPending:true}};
+  }
   const group={...g,...(!g.ownerUid&&!Object.keys(g.members||{}).length?{ownerUid:uid}:{}),members:{...g.members,[uid]:{pseudo,joinedAt:now}}};
   return {state:{...s,groups:{...s.groups,[id]:group},membership:membershipIndex(s,uid,[...membershipIds(s,uid),id])},result:{id,name:g.name}};
 }
@@ -116,7 +123,7 @@ export function registerPublic(root,{uid,pseudo,now}){
   const invalid=checkPseudo(s,pseudo,uid);if(invalid)return invalid;
   const groups=s.groups||{};
   const publicRooms=Object.entries(groups).filter(([,g])=>g.type==="public").sort((a,b)=>a[1].number-b[1].number);
-  const available=publicRooms.find(([,g])=>g.registrationsOpen!==false&&Object.keys(g.members||{}).length<PUBLIC_CAPACITY);
+  const available=publicRooms.find(([,g])=>g.registrationsOpen!==false&&!g.removedMembers?.[uid]&&Object.keys(g.members||{}).length<PUBLIC_CAPACITY);
   let id,group;
   if(available){[id,group]=available;}
   else{

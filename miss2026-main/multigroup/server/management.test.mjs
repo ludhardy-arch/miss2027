@@ -32,7 +32,7 @@ test("owner UID alone authorizes management; members and strangers cannot manage
  assert.equal(manageGroup(r,{uid:"u1",action:"remove",targetUid:"u2"}).result.group.memberCount,1);
 });
 
-import {removePlayer,restorePlayerRegistration} from "./management.mjs";
+import {removePlayer,removePlayerFromGroup,restorePlayerRegistration} from "./management.mjs";
 import {membershipView,joinGroup,pseudoAvailable,registerPublic} from "./registration.mjs";
 import {gameView,castVote,adminGameView} from "./game.mjs";
 import {chatView} from "./chat.mjs";
@@ -94,4 +94,16 @@ test("regie can lift only a selected exclusion and allow the original pseudo to 
  assert.equal(rejoin.result.group.pseudo,"Jen");
  assert.equal(acceptInvitation(rejoin.state,{uid:"u3",digest:d,pseudo:"Rod",now:5}).code,"player_removed");
  assert.equal(adminGameView(rejoin.state).excludedPlayers.length,1);
+});
+
+test("scoped removal preserves other membership and votes; only owner approves rejoin",()=>{
+ let r=root();r.rooms.miss2027.gameId="game";r=manageGroup(r,{uid:"u1",action:"invite",digest:d}).state;
+ r=acceptInvitation(r,{uid:"u2",digest:d,pseudo:"Jen",now:1}).state;
+ const e=r.events.miss2027;e.registration.groups.med={type:"private",name:"Medine",ownerUid:"u2",secret:"med",members:{u2:{pseudo:"Jen"}}};e.registration.membership.u2=["g","med"];e.players={u2:{groupId:"g"}};
+ const out=removePlayerFromGroup(r,{targetUid:"u2",groupId:"g",gameId:"game",confirmed:true,now:2});assert.equal(out.result.accepted,true);r=out.state;
+ assert.equal(membershipView(r.events.miss2027.registration,"u2","med").isOwner,true);assert.equal(r.events.miss2027.players.u2.groupId,"med");assert.equal(pseudoAvailable(r.events.miss2027.registration,"Jen","u2"),true);
+ const request=acceptInvitation(r,{uid:"u2",digest:d,pseudo:"Jen",additional:true,now:3});assert.equal(request.result.requestPending,true);r=request.state;
+ assert.equal(ownerView(r,"u1","g").result.group.rejoinRequests.length,1);assert.equal(membershipView(r.events.miss2027.registration,"u2","g"),null);
+ assert.equal(manageGroup(r,{uid:"u2",groupId:"g",action:"accept_rejoin",targetUid:"u2"}).code,"owner_required");
+ r=manageGroup(r,{uid:"u1",groupId:"g",action:"accept_rejoin",targetUid:"u2"}).state;assert.equal(membershipView(r.events.miss2027.registration,"u2","g").pseudo,"Jen");assert.equal(ownerView(r,"u1","g").result.group.rejoinRequests.length,0);
 });

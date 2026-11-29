@@ -6,11 +6,12 @@ export function locked(root){
  const room=root?.rooms?.miss2027,event=eventOf(root);
  return room?.registrationLocked===true||room?.votesOpen===true||room?.finaleStarted===true||Number(room?.tour||1)!==1||Object.keys(event.votes||{}).length>0;
 }
+export const pendingRejoins=group=>Object.entries(group?.removedMembers||{}).filter(([,r])=>r.requestedAt).map(([uid,r])=>({uid,pseudo:r.pseudo}));
 export function ownerView(root,uid,groupId){
  const event=eventOf(root),reg=event.registration,view=groupId?membershipView(reg,uid,groupId):membershipViews(reg,uid).find(g=>g.isOwner);
  if(!view?.isOwner)return fail("owner_required");
  const group=reg.groups[view.id];
- return {result:{group:{...view,entered:membershipIds(reg,uid).includes(event.players?.[uid]?.groupId),registrationsOpen:!locked(root)&&Object.keys(group.members||{}).length<30,locked:locked(root),invitationActive:!!(group.inviteDigest||group.inviteCard?.digest),members:Object.entries(group.members).map(([id,m])=>({id,pseudo:m.pseudo,isOwner:id===uid}))}}};
+ return {result:{group:{...view,entered:membershipIds(reg,uid).includes(event.players?.[uid]?.groupId),registrationsOpen:!locked(root)&&Object.keys(group.members||{}).length<30,locked:locked(root),invitationActive:!!(group.inviteDigest||group.inviteCard?.digest),rejoinRequests:pendingRejoins(group),members:Object.entries(group.members).map(([id,m])=>({id,pseudo:m.pseudo,isOwner:id===uid}))}}};
 }
 export function manageGroup(root,{uid,groupId,action,value,targetUid,digest,verifiedSecret,reuse=false,card}){
  const initial=ownerView(root,uid,groupId);
@@ -34,13 +35,23 @@ export function manageGroup(root,{uid,groupId,action,value,targetUid,digest,veri
    group.inviteDigest=digest;
  }else if(action==="revoke"){delete group.inviteDigest;delete group.inviteCard;}
  else if(action==="remove"){
-   if(typeof targetUid!=="string"||targetUid===uid||!Object.hasOwn(g.members,targetUid)||!membershipIds(reg,targetUid).includes(id))return fail("invalid_member");
-   const members={...g.members};delete members[targetUid];group.members=members;
-   const remaining=membershipIds(reg,targetUid).filter(g=>g!==id);
-   membership=membershipIndex(reg,targetUid,remaining);
-   players={...players};
-   if(!remaining.length)delete players[targetUid];
-   else if(players[targetUid]?.groupId===id)players[targetUid]={...players[targetUid],groupId:remaining[0]};
+   if(targetUid===uid)return fail("invalid_member");
+   const out=removeFromGroup(root,{targetUid,groupId:id,now:Date.now()});
+   if(out.code)return out;
+   return {state:out.state,result:ownerView(out.state,uid,id).result};
+ }else if(action==="accept_rejoin"||action==="refuse_rejoin"){
+   if(!safeUid(targetUid)||!g.removedMembers?.[targetUid]?.requestedAt)return fail("invalid_member");
+   const record=g.removedMembers[targetUid];
+   if(action==="refuse_rejoin"){
+     group.removedMembers={...g.removedMembers,[targetUid]:{pseudo:record.pseudo,removedAt:record.removedAt||1}};
+   }else{
+     const clean={...g,removedMembers:omitKey(g.removedMembers,targetUid)};
+     const state={...reg,groups:{...reg.groups,[id]:clean}};
+     const joined=joinGroup(state,{uid:targetUid,id,pseudo:record.pseudo,verifiedSecret:g.secret,additional:true,now:Date.now()});
+     if(joined.code)return joined;
+     const next=replace(root,{...event,registration:joined.state});
+     return {state:next,result:ownerView(next,uid,id).result};
+   }
  }else return fail("invalid_action");
  const next=replace(root,{...event,players,registration:{...reg,membership,groups:{...reg.groups,[id]:group}}});
  return {state:next,result:ownerView(next,uid,id).result};
@@ -62,12 +73,36 @@ export function acceptInvitation(root,{uid,digest,pseudo,now,additional=false}){
  const joined=joinGroup(reg,{uid,id,pseudo,verifiedSecret:reg.groups[id].secret,now,additional});
  if(joined.code)return joined;
  const next=replace(root,{...event,registration:joined.state});
- return {state:next,result:{group:membershipView(joined.state,uid,id),alreadyRegistered:joined.result.alreadyRegistered===true}};
+ return {state:next,result:joined.result.requestPending?{requestPending:true,groupId:id}:{group:membershipView(joined.state,uid,id),alreadyRegistered:joined.result.alreadyRegistered===true}};
 }
 
 const safeUid=v=>typeof v==="string"&&/^[a-zA-Z0-9_-]{1,128}$/.test(v)&&!["__proto__","constructor","prototype"].includes(v);
 const omitKey=(obj,key)=>Object.fromEntries(Object.entries(obj||{}).filter(([k])=>k!==key));
-// Regie-only exclusion, authorized at the API boundary. Never change published results.
+// Scoped removal shared by the owner and the regie; national identity and votes survive.
+function removeFromGroup(root,{targetUid,groupId,now}){
+ const event=eventOf(root),reg=event.registration,view=membershipView(reg,targetUid,groupId);
+ if(!safeUid(targetUid)||!safeUid(groupId)||!view)return fail("invalid_member");
+ const original=reg.groups[groupId],members=omitKey(original.members,targetUid);
+ if(original.ownerUid===targetUid&&!Object.keys(members).length)return fail("last_owner");
+ const group={...original,members,removedMembers:{...original.removedMembers,[targetUid]:{pseudo:view.pseudo,removedAt:now||1}}};
+ if(original.ownerUid===targetUid){
+   group.ownerUid=Object.entries(members).sort(([a,x],[b,y])=>(Number(x.joinedAt)||0)-(Number(y.joinedAt)||0)||a.localeCompare(b))[0][0];
+   delete group.inviteDigest;delete group.inviteCard;
+ }
+ const remaining=membershipIds(reg,targetUid).filter(id=>id!==groupId),players={...event.players};
+ if(!remaining.length)delete players[targetUid];
+ else if(players[targetUid]?.groupId===groupId)players[targetUid]={...players[targetUid],groupId:remaining[0]};
+ const registration={...reg,membership:membershipIndex(reg,targetUid,remaining),groups:{...reg.groups,[groupId]:group}};
+ return {state:replace(root,{...event,registration,players}),result:{accepted:true,removedUid:targetUid,groupId,remaining:Object.keys(members).length}};
+}
+export function removePlayerFromGroup(root,{targetUid,groupId,gameId,confirmed,now}){
+ const room=root?.rooms?.miss2027;
+ if(confirmed!==true)return fail("confirmation_required");
+ if(!room?.gameId||String(room.gameId)!==gameId)return fail("game_changed");
+ if(room.finaleStarted===true||eventOf(root).results)return fail("game_finished");
+ return removeFromGroup(root,{targetUid,groupId,now});
+}
+// Legacy national exclusion, kept distinct from scoped removal. Never change published results.
 export function removePlayer(root,{targetUid,groupId,gameId,confirmed,now}){
  const room=root?.rooms?.miss2027,event=eventOf(root),reg=event.registration;
  if(confirmed!==true)return fail("confirmation_required");

@@ -72,6 +72,7 @@ export default function Login({ setUser }) {
   const [inviteGroup,setInviteGroup]=useState(null);
   const [invitationPassword,setInvitationPassword]=useState("");
   const [inviteForm,setInviteForm]=useState(false);
+  const [rejoinSent,setRejoinSent]=useState(false);
   const inviteStepHeading=useRef(null);
   const [inviteLink,setInviteLink]=useState("");
   const [showInvitation,setShowInvitation]=useState(false);
@@ -253,7 +254,7 @@ export default function Login({ setUser }) {
 
   useEffect(()=>{
     let active=true;
-    setInviteGroup(null);setInviteStatus("");setInvitationPassword("");setInviteForm(false);setInviteIdentityReady(false);
+    setInviteGroup(null);setInviteStatus("");setInvitationPassword("");setInviteForm(false);setRejoinSent(false);setInviteIdentityReady(false);
     if(!invitation||!firebaseIdentity)return;
     Promise.all([groupRequest("/groups/invite/preview",{token:invitation}),groupRequest("/groups/me")]).then(([r,data])=>{if(active){applyLobby(data);setInviteIdentityReady(true);setInviteGroup(r.group);setInvitationPassword(typeof r.password==="string"?r.password:"");setInviteStatus("ok");}}).catch(e=>{if(active)setInviteStatus(e.message);});
     return()=>{active=false;};
@@ -262,7 +263,7 @@ export default function Login({ setUser }) {
     event?.preventDefault();
     if(pending||!inviteGroup||!inviteIdentityReady||(!knownPseudo&&!pseudoReady))return;
     setPending(true);setError("");
-    try{const result=await groupRequest("/groups/invite/join",{token:invitation,pseudo:knownPseudo||pseudo.trim(),additional:multiReady&&!!knownPseudo});if(result.group?.id!==inviteGroup.id)throw Error("Ce groupe n’a pas été ajouté. Réessaie après actualisation.");showLobby(await groupRequest("/groups/me"));setSearchParams({}, {replace:true});}
+    try{const result=await groupRequest("/groups/invite/join",{token:invitation,pseudo:knownPseudo||pseudo.trim(),additional:multiReady&&!!knownPseudo});if(result.requestPending===true){setRejoinSent(true);return;}if(result.group?.id!==inviteGroup.id)throw Error("Ce groupe n’a pas été ajouté. Réessaie après actualisation.");showLobby(await groupRequest("/groups/me"));setSearchParams({}, {replace:true});}
     catch(e){setError(e.message);}finally{setPending(false);}
   }
   async function ownerAction(action,value,targetUid){
@@ -271,6 +272,7 @@ export default function Login({ setUser }) {
     try{
       const result=await groupRequest("/groups/owner/manage",{groupId:ownerGroup.id,action,value,targetUid});
       setOwnerGroup(result.group);
+      if(action==="accept_rejoin"||action==="refuse_rejoin")setInviteStatus(action==="accept_rejoin"?"Demande acceptée.":"Demande refusée.");
       if(action==="invite"){
         if(!result.token)throw Error("Le serveur n’a pas renvoyé le lien d’invitation.");
         setInviteLink(window.location.origin+"/#/login?invite="+encodeURIComponent(result.token));
@@ -343,14 +345,15 @@ export default function Login({ setUser }) {
   function selectPreviewGroup(group) {
     if(!searchMembershipReady||groupsLocked||lobbyGroups.length>=3)return;
     const additional=lobbyGroups.length>0;
-    setAdditionalFlow(additional);setSelectedGroup(group); setGroupPassword(""); setPseudo(additional?knownPseudo:""); setError(""); setEntryMode("join-group");
+    setRejoinSent(false);setAdditionalFlow(additional);setSelectedGroup(group); setGroupPassword(""); setPseudo(additional?knownPseudo:""); setError(""); setEntryMode("join-group");
   }
   async function submitRealGroup(event) {
     event.preventDefault();
     if(pending||!selectedGroup||(!additionalFlow&&!pseudoReady)||groupPassword.length<6)return;
     setPending(true);setError("");
     try{
-      await groupRequest("/groups/join",{id:selectedGroup.id,pseudo:additionalFlow?knownPseudo:pseudo.trim(),password:groupPassword,additional:additionalFlow});
+      const result=await groupRequest("/groups/join",{id:selectedGroup.id,pseudo:additionalFlow?knownPseudo:pseudo.trim(),password:groupPassword,additional:additionalFlow});
+      if(result.requestPending===true){setRejoinSent(true);return;}
       showLobby(await groupRequest("/groups/me"));
     }catch(err){setError(err.message||"Inscription impossible.");}
     finally{setGroupPassword("");setPending(false);}
@@ -637,8 +640,9 @@ export default function Login({ setUser }) {
             <p style={{color:"#b3c9eb"}}>{knownPseudo?"Tu peux conserver ton pseudo habituel.":"Choisis ton pseudo et c’est parti !"}</p>
             <input aria-label="Mon pseudo" autoComplete="nickname" maxLength={24} placeholder="Mon pseudo" value={knownPseudo||pseudo} readOnly={!!knownPseudo} disabled={pending} onChange={e=>setPseudo(e.target.value)} style={inputStyle}/>
             {!knownPseudo&&pseudoFeedback()}
-            <button type="submit" className="group-entry-green" style={greenButton} disabled={pending||!inviteIdentityReady||(!knownPseudo&&!pseudoReady)||!!knownPseudo&&!multiReady||lobbyGroups.length>=3&&!lobbyGroups.some(g=>g.id===inviteGroup.id)}>{pending?"Inscription en cours…":"Rejoindre le groupe"}</button>
-            <button type="button" className="group-entry-back" disabled={pending} onClick={()=>{setError("");setInviteForm(false);}}>Retour à l’invitation</button>
+            <button type="submit" className="group-entry-green" style={greenButton} disabled={rejoinSent||pending||!inviteIdentityReady||(!knownPseudo&&!pseudoReady)||!!knownPseudo&&!multiReady||lobbyGroups.length>=3&&!lobbyGroups.some(g=>g.id===inviteGroup.id)}>{pending?"Inscription en cours…":inviteGroup.rejoinRequired?"Envoyer une demande au créateur":"Rejoindre le groupe"}</button>
+            {rejoinSent&&<p role="status" style={{color:"#8fffc1"}}>Demande envoyée au créateur du groupe. Tu conserves tes autres groupes.</p>}
+            <button type="button" className="group-entry-back" disabled={pending} onClick={rejoinSent?backToHome:()=>{setError("");setInviteForm(false);}}>{rejoinSent?"Retour à mes groupes":"Retour à l’invitation"}</button>
           </form>}
           {inviteStatus!=="ok"&&notice(inviteStatus||"Vérification de l’invitation…")}
         </>}
@@ -674,7 +678,8 @@ export default function Login({ setUser }) {
           <h2 style={{margin:0,color:"#ffe5ad",fontSize:19}}>Rejoindre {selectedGroup.name}</h2>
           {additionalFlow?notice("Connecté en tant que "+knownPseudo):<><input aria-label="Mon pseudo" autoComplete="nickname" maxLength={24} placeholder="Mon pseudo" value={pseudo} onChange={e => setPseudo(e.target.value)} style={inputStyle}/>{pseudoFeedback()}</>}
           <input type="password" aria-label="Mot de passe du groupe" autoComplete="off" placeholder="Mot de passe du groupe" maxLength={128} value={groupPassword} onChange={e => setGroupPassword(e.target.value)} style={inputStyle}/>
-          <button type="submit" className="group-entry-green" style={greenButton} disabled={pending||(!additionalFlow&&!pseudoReady)||groupPassword.length<6}>{pending?"Inscription en cours…":"Intégrer le groupe"}</button>
+          <button type="submit" className="group-entry-green" style={greenButton} disabled={rejoinSent||pending||(!additionalFlow&&!pseudoReady)||groupPassword.length<6}>{pending?"Inscription en cours…":selectedGroup.rejoinRequired?"Envoyer une demande au créateur":"Intégrer le groupe"}</button>
+          {rejoinSent&&<p role="status" style={{color:"#8fffc1"}}>Demande envoyée au créateur du groupe. Tu conserves tes autres groupes.</p>}
           <button type="button" className="group-entry-back" disabled={pending} onClick={() => {setGroupPassword("");setSelectedGroup(null);setError("");setEntryMode("join");}}>Retour aux résultats</button>
         </form>}
         {screen === "joined-group" && joinedGroup && <>
@@ -710,6 +715,10 @@ export default function Login({ setUser }) {
             <p style={{margin:"8px 0 0",color:"#c6d3ee"}}>{ownerGroup.memberCount} participant{ownerGroup.memberCount>1?"s":""} · {ownerGroup.pseudo} (créateur)</p>
           </div>
           <button type="button" className="group-entry-invite" style={{...entryButton,background:"linear-gradient(110deg,#b94b24 0%,#c52c68 48%,#8136bd 100%)",border:"2px solid #ff9acf",boxShadow:"0 0 9px rgba(255,115,181,.8), 0 0 22px rgba(229,54,147,.38)",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",gap:10}} disabled={pending||ownerGroup.locked} onClick={()=>setShowInvitation(true)}><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{flexShrink:0}}><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg>Inviter mes amis</button>
+          {(ownerGroup.rejoinRequests||[]).length>0&&<section role="status" style={{display:"grid",gap:10,padding:14,background:"#39205a",border:"2px solid #e7b5ff",borderRadius:13}}>
+            <strong>🔔 Demandes de réintégration ({ownerGroup.rejoinRequests.length})</strong>
+            {ownerGroup.rejoinRequests.map(r=><div key={r.uid} style={{display:"grid",gap:8}}><p>{r.pseudo} souhaite réintégrer {ownerGroup.name}.</p><button type="button" className="group-entry-green" disabled={pending||ownerGroup.locked} onClick={()=>void ownerAction("accept_rejoin",undefined,r.uid)}>Accepter</button><button type="button" className="group-entry-danger" disabled={pending||ownerGroup.locked} onClick={()=>void ownerAction("refuse_rejoin",undefined,r.uid)}>Refuser</button></div>)}
+          </section>}
           {showInvitation&&ownerGroup.isOwner&&<InvitationPreview key={ownerGroup.id} group={ownerGroup} load={loadInvitation} onClose={()=>setShowInvitation(false)}/>}
           {inviteStatus&&notice(inviteStatus)}
           {pending&&<p role="status" style={{color:"#ffe5ad",margin:0}}>Communication avec le serveur…</p>}

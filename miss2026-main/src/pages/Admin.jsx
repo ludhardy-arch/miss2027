@@ -111,7 +111,7 @@ export default function Admin({ user, setUser }) {
   async function removeMember(player){
     if(removing||finaleStarted||!gameId||gameId==="loading")return;
     const owner=groups.find(g=>g.id===player.groupId)?.ownerPseudo===player.pseudo;
-    if(!window.confirm("Retirer "+player.pseudo+" du concours ? Il sera retiré de tous ses groupes, ses votes seront annulés et sa participation bloquée."+ (owner?" Si d’autres membres restent, le plus ancien devient créateur.":"")))return;
+    if(!window.confirm("Retirer "+player.pseudo+" uniquement du groupe "+player.groupName+" ? Ses autres groupes et ses votes seront conservés."+ (owner?" Si d’autres membres restent, le plus ancien devient créateur.":"")))return;
     setRemoving(player.uid);
     try{
       const result=await adminRequest("/admin/player/remove",{targetUid:player.uid,groupId:player.groupId,gameId:String(gameId),confirmed:true});

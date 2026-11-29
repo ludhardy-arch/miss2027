@@ -2,18 +2,20 @@ import React, { useContext, useEffect, useMemo, useState } from "react";
 import confetti from "canvas-confetti";
 import { calculatePoints } from "../services/points";
 import { AppContext } from "../context/AppContext";
+import BackNav from "./BackNav";
 
 // Premium, mobile-first ceremony for the PLAYERS' prediction competition.
-export default function FinalShow({ players, adminSelections, isAdmin, frozenRanking = null, national = null, showKey = null, groupName = null, onDemoExit = null, onDemoRestart = null }) {
+export default function FinalShow({ players, adminSelections, isAdmin, frozenRanking = null, national = null, showKey = null, groupName = null, onDemoExit = null, onDemoRestart = null, initialScene = null, onShowComplete = null, onReturn = null, nationalOnly = false }) {
   const { updateFinaleStarted } = useContext(AppContext);
   const ranking = useMemo(() => frozenRanking ?? Object.entries(players || {})
     .map(([pseudo, votes]) => ({ pseudo, points: calculatePoints(votes, adminSelections) || 0 }))
     .sort((a, b) => b.points - a.points || a.pseudo.localeCompare(b.pseudo, "fr"))
     .map((player, index) => ({ ...player, rank: index + 1 })), [players, adminSelections, frozenRanking]);
 
-  const [scene, setScene] = useState(()=>{try{return showKey&&sessionStorage.getItem(showKey)==="done"?"results":"intro";}catch{return "intro";}});
+  const [scene, setScene] = useState(()=>{if(initialScene)return initialScene;try{return showKey&&sessionStorage.getItem(showKey)==="done"?"results":"intro";}catch{return "intro";}});
   const tied=ranking.some((p,i)=>i>0&&p.rank===ranking[i-1].rank);
   useEffect(()=>{if(scene==="results"&&showKey)try{sessionStorage.setItem(showKey,"done");}catch{}},[scene,showKey]);
+  useEffect(()=>{if(scene==="results")onShowComplete?.();},[scene,onShowComplete]);
   const [introStep, setIntroStep] = useState(0);
   const [countdown, setCountdown] = useState(5);
   const [revealIndex, setRevealIndex] = useState(Math.min(4, ranking.length - 1));
@@ -97,6 +99,7 @@ export default function FinalShow({ players, adminSelections, isAdmin, frozenRan
       <div className="finalshow-spotlights" aria-hidden="true"><i /><i /><i /><i /></div>
       <div className="finalshow-broadcast-label" aria-hidden="true">✦ LE GRAND SHOW · MISS FRANCE 2027 ✦</div>
       <div className="finalshow-tv-marquee" aria-hidden="true"><span>LA GRANDE FINALE</span><span>★ MISS FRANCE 2027 ★</span></div><div className="finalshow-stage" aria-hidden="true"><div className="finalshow-stage-ring" /></div>
+      {onReturn&&<div className="finalshow-return"><BackNav label="Retour à mes résultats" onBack={onReturn} embedded/></div>}
       <header className="finalshow-header">
         <img className="finalshow-header-crown" src="/images/couronne-prestige.svg" alt="" aria-hidden="true" />
         <div style={{ ...smallCap, fontSize: 14, letterSpacing: ".14em" }}>MISS FRANCE <span style={gold}>2027</span></div>
@@ -216,7 +219,8 @@ export default function FinalShow({ players, adminSelections, isAdmin, frozenRan
           {scene === "results" && (
             <div className="finalshow-results">
               <div style={{ ...smallCap, textAlign: "center" }}>Miss France 2027</div>
-              <h2 style={{ ...headline, textAlign: "center", color: "#ffe1a0", fontSize: "clamp(29px,8vw,42px)", margin: "14px 0 26px" }}>Classement final</h2>
+              <h2 style={{ ...headline, textAlign: "center", color: "#ffe1a0", fontSize: "clamp(29px,8vw,42px)", margin: "14px 0 26px" }}>{nationalOnly?"Classement national":"Classement final"}</h2>
+              {!nationalOnly&&<>
               <div className="finalshow-ranking">
                 {ranking.map(player => (
                   <div className="finalshow-ranking-row" key={player.uid || player.pseudo}>
@@ -226,8 +230,8 @@ export default function FinalShow({ players, adminSelections, isAdmin, frozenRan
                   </div>
                 ))}
               </div>
-              {!ranking.length&&<p>Aucun pronostic enregistré dans cette salle.</p>}
-              {national&&<section style={{marginTop:24,textAlign:"center"}}><h2>Classement national</h2>{national.personal?<p>Ton rang : <strong>{national.personal.nationalRank} / {national.personal.nationalTotal}</strong> · {national.personal.points} points</p>:<p>Aucun pronostic enregistré pour toi.</p>}<div className="finalshow-ranking">{(national.nationalTop||[]).map((p,i)=><div className="finalshow-ranking-row" key={i}><span>{p.rank}</span><span>{p.pseudo}</span><strong>{p.points} pts</strong></div>)}</div></section>}
+              {!ranking.length&&<p>Aucun pronostic enregistré dans cette salle.</p>}</>}
+              {national&&<section style={{marginTop:24,textAlign:"center"}}>{!nationalOnly&&<h2>Classement national</h2>}{national.personal?<p>Ton rang : <strong>{national.personal.nationalRank} / {national.personal.nationalTotal}</strong> · {national.personal.points} points</p>:<p>Aucun pronostic enregistré pour toi.</p>}<h3 style={{fontSize:15,color:"#ffe1a0"}}>Podium national</h3><div className="finalshow-ranking">{(national.nationalTop||[]).map((p,i)=><div className="finalshow-ranking-row" key={i}><span>{p.rank}</span><span>{p.pseudo}</span><strong>{p.points} pts</strong></div>)}</div></section>}
               <p style={{ textAlign: "center", color: "#a8a09b", fontSize: 12, marginTop: 20 }}>Merci à tous d'avoir joué !</p>
               {onDemoRestart&&<button type="button" onClick={onDemoRestart} style={{display:"block",width:"100%",marginTop:18,padding:14,borderRadius:12,background:"#173a73",color:"#fff",border:"1px solid #7caee3",fontWeight:800}}>Rejouer la démo</button>}
             </div>
@@ -237,6 +241,10 @@ export default function FinalShow({ players, adminSelections, isAdmin, frozenRan
       <style>{`
         .finalshow { position:fixed; inset:0; z-index:10000; display:flex; flex-direction:column; box-sizing:border-box; overflow:hidden; color:#fff6e9; background:radial-gradient(ellipse 90% 70% at 50% 77%, #55351d 0%, transparent 58%),linear-gradient(165deg,#080910 0%,#1c1218 49%,#07080d 100%); font-family:Arial,sans-serif; isolation:isolate; }
         .finalshow * { box-sizing:border-box; }
+        .finalshow-return{flex:none;position:relative;z-index:3;padding:max(8px,env(safe-area-inset-top)) 12px 0;background:#09132e}
+        .finalshow-return .miss-back-nav-embedded{margin-bottom:6px}
+        .finalshow-main:has(.finalshow-results){align-items:flex-start;}
+        .finalshow-main:has(.finalshow-results) .finalshow-enter{margin:0 auto;}
         .finalshow-glow { position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at 5% 15%,rgba(255,197,111,.24),transparent 32%),radial-gradient(ellipse at 94% 14%,rgba(255,189,109,.22),transparent 30%),repeating-linear-gradient(107deg,transparent 0%,transparent 23%,rgba(226,173,96,.035) 25%,transparent 28%); }
         .finalshow-stage { position:absolute; left:0; right:0; bottom:-115px; height:270px; opacity:.65; background:radial-gradient(ellipse at 50% 70%,rgba(242,185,96,.5),transparent 60%); pointer-events:none; }
         .finalshow-stage-ring { margin:100px auto 0; max-width:450px; height:75px; border:2px solid rgba(242,189,111,.38); border-radius:50%; box-shadow:0 0 32px 5px rgba(237,164,84,.14); }

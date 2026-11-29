@@ -247,6 +247,9 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
         )}
       </div>}
 
+      {/* Voile derrière le chat flottant, sans affecter le chat intégré de la régie. */}
+      {open&&!inline&&<div aria-hidden="true" style={{position:"fixed",inset:0,zIndex:2147483646,background:"rgba(0,0,0,0.80)",touchAction:"none"}}/>}
+
       {/* Fenêtre popup */}
       {open && (
         <div

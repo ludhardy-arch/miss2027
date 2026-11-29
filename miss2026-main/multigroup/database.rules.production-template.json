@@ -6,7 +6,7 @@
       "miss2027": {
         "demoEnabled": {
           ".read": "auth != null",
-          ".write": "auth != null && auth.uid === '__PRODUCTION_ADMIN_UID__' && auth.token.firebase.sign_in_provider === 'google.com'",
+          ".write": "auth != null && auth.uid === 'Hqyr25SZ8ghNEs2m1GhanL6jC232' && auth.token.firebase.sign_in_provider === 'google.com'",
           ".validate": "newData.isBoolean()"
         },
         "connectionsOpen": {
@@ -25,7 +25,7 @@
           ".read": "auth != null"
         },
         "adminSelections": {
-          ".read": "auth != null && auth.uid === '__PRODUCTION_ADMIN_UID__' && auth.token.firebase.sign_in_provider === 'google.com'"
+          ".read": "auth != null && auth.uid === 'Hqyr25SZ8ghNEs2m1GhanL6jC232' && auth.token.firebase.sign_in_provider === 'google.com'"
         }
       }
     }

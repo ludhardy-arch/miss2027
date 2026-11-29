@@ -413,7 +413,6 @@ export default function Admin({ user, setUser }) {
       </div></section>
 
       <AdminFeedback request={adminRequest} unread={nationalView?.feedbackUnread}/>
-      <ConsumptionPanel stats={nationalView?.loadStats} error={nationalError}/>
       {Array.isArray(nationalView?.excludedPlayers)&&nationalView.excludedPlayers.length>0&&<details className="regie-panel" style={{margin:"12px 0",padding:14,border:"1px solid #e8bd78",borderRadius:14}}>
         <summary style={{cursor:"pointer",fontWeight:800,color:"#ffe1a0"}}>JOUEURS EXCLUS ({nationalView.excludedPlayers.length})</summary>
         <p className="regie-muted">Autorise un joueur à se réinscrire avec son pseudo. Les anciens votes et groupes ne sont pas restaurés.</p>
@@ -422,8 +421,10 @@ export default function Admin({ user, setUser }) {
       <section className="regie-kpis" aria-label="Statistiques du concours">
         <button type="button" className="regie-kpi" aria-expanded={groupsExpanded} onClick={()=>setGroupsExpanded(x=>!x)}><span className="regie-kpi-icon">♟</span><strong>{nationalView?groups.length:"…"}</strong><span>GROUPES CRÉÉS {groupsExpanded?"⌃":"⌄"}</span></button>
         <button type="button" className="regie-kpi" aria-expanded={votesExpanded} onClick={()=>setVotesExpanded(x=>!x)}><span className="regie-kpi-icon green">✓</span><strong>{nationalView?`${votedCount}/${totalPlayers}`:"…"}</strong><span>VOTES VALIDÉS {votesExpanded?"⌃":"⌄"}</span></button>
-        <button type="button" className="regie-kpi" aria-expanded={rankExpanded} onClick={()=>setRankExpanded(x=>!x)}><span className="regie-kpi-icon gold">🏆</span><strong>TOP</strong><span>CLASSEMENT {rankExpanded?"⌃":"⌄"}</span></button>
+        <button type="button" className="regie-kpi" aria-expanded={rankExpanded} onClick={()=>setRankExpanded(x=>!x)}><span className="regie-kpi-icon gold">🏆</span><strong className="regie-kpi-title">CLASSEMENT DES JOUEURS</strong><span aria-hidden="true">{rankExpanded?"⌃":"⌄"}</span></button>
         <button type="button" className="regie-kpi" aria-expanded={favoritesExpanded} onClick={()=>setFavoritesExpanded(x=>!x)}><span className="regie-kpi-icon gold">★</span><strong>TOP 5</strong><span>MISS FAVORITES {favoritesExpanded?"⌃":"⌄"}</span></button>
+        <button type="button" className="regie-kpi" aria-expanded={chatExpanded} aria-controls="regie-room-chat" onClick={()=>setChatExpanded(x=>!x)}><span className="regie-kpi-icon" aria-hidden="true">💬</span><strong className="regie-kpi-alert-count" style={{color:alertRooms.length?"#ffb4b4":undefined}}>{alertRooms.length?alertRooms.reduce((sum,g)=>sum+g.count,0)+" alerte(s)":alertDirectory!==null&&!alertError?"0 alerte":"—"}</strong><span>CHAT DES SALLES {chatExpanded?"⌃":"⌄"}</span></button>
+        <ConsumptionPanel stats={nationalView?.loadStats} error={nationalError}/>
       </section>
 
 
@@ -503,15 +504,15 @@ export default function Admin({ user, setUser }) {
 
 
 
-      <details id="regie-room-chat" className="regie-panel regie-chat-fold" open={chatExpanded} onToggle={event=>setChatExpanded(event.currentTarget.open)}>
-        <summary><span>💬 Chat des salles</span>{alertRooms.length>0&&<span className="regie-chat-fold-alert">{alertRooms.reduce((sum,g)=>sum+g.count,0)} alerte(s)</span>}</summary>
-        {chatExpanded&&<div className="regie-chat-fold-content">
+      <section id="regie-room-chat" className="regie-expand" aria-label="Chat des salles" hidden={!chatExpanded}>
+        {chatExpanded&&<>
+        <h3>💬 CHAT DES SALLES</h3>
         {alertDirectory!==null&&!alertError&&alertRooms.length===0&&<p className="regie-muted" role="status">Aucune alerte en attente.</p>}
         <label style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",marginTop:10}}>Choisir la salle <select aria-label="Choisir la salle" value={chatGroup} onChange={e=>setChatGroup(e.target.value)}><option value="">Sélectionner…</option>{chatRooms.map(([id,name])=><option key={id} value={id}>{alertCount(id)>0?"🔴 ":""}{name}{unreadFor(id)>0?" · "+unreadFor(id)+" nouveau(x)":""}{alertCount(id)>0?" · "+alertCount(id)+" alerte(s)":""}</option>)}</select></label>
         {alertRooms.length>0&&<div className="regie-chat-alerts">{alertRooms.map(g=><button type="button" key={g.id} className="regie-chat-alert-button" onClick={()=>setChatGroup(g.id)}>⚠ {g.name} · {g.count} alerte{g.count>1?"s":""}</button>)}</div>}
         {chatGroup&&chatRooms.some(([id])=>id===chatGroup)&&<ChatBubble key={chatGroup} inline user={user} groupRequest={chatRequest} roomId={chatGroup} onRead={chatRead} onReportChange={refreshReports} groupName={chatRooms.find(([id])=>id===chatGroup)?.[1]}/>}
-        </div>}
-      </details>
+        </>}
+      </section>
 
 
 

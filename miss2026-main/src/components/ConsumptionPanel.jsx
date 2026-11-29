@@ -10,6 +10,7 @@ export default function ConsumptionPanel({stats:incomingStats,error}){
  const latest=useRef(incomingStats);
  const [stats,setStats]=useState(incomingStats);
  const [now,setNow]=useState(Date.now);
+ const [expanded,setExpanded]=useState(false);
  // Reuse the regular admin poll, but publish the budget display every 30 seconds.
  useEffect(()=>{latest.current=incomingStats;setStats(previous=>previous??incomingStats);},[incomingStats]);
  useEffect(()=>{const timer=setInterval(()=>setStats(latest.current),30000);return()=>clearInterval(timer);},[]);
@@ -22,12 +23,14 @@ export default function ConsumptionPanel({stats:incomingStats,error}){
  const progress=value?.total===null||!value?0:Math.min(100,value.total/20*100);
  const updateRate=e=>{const v=e.target.value;setRate(v);if(Number(v)>0&&Number(v)<=5)try{localStorage.setItem("miss2027-cost-eur-usd",v);}catch{}};
  const summaryAmount=validRate&&value?.total!=null?currency(value.total):"—";
- return <details className="regie-panel regie-chat-fold" aria-label="Consommation et budget">
-  <summary>
-   <span>📊 Consommation</span>
-   <strong title={stale?"Dernière estimation disponible, données à confirmer":"Coût variable estimé"} aria-label={stale?"Dernière estimation disponible : "+summaryAmount:"Coût variable estimé : "+summaryAmount} style={{marginLeft:"auto",whiteSpace:"nowrap",color:stale||!validRate?color.unknown:accent,fontSize:"clamp(17px,5vw,22px)",fontVariantNumeric:"tabular-nums"}}>{summaryAmount}</strong>
-  </summary>
-  <div className="regie-chat-fold-content" style={{display:"grid",gap:12}}>
+ return <>
+  <button type="button" className="regie-kpi" aria-expanded={expanded} aria-controls="regie-consumption" onClick={()=>setExpanded(x=>!x)}>
+   <span className="regie-kpi-icon" aria-hidden="true">📊</span>
+   <strong title={stale?"Dernière estimation disponible, données à confirmer":"Coût variable estimé"} aria-label={stale?"Dernière estimation disponible : "+summaryAmount:"Coût variable estimé : "+summaryAmount} style={{whiteSpace:"nowrap",color:stale||!validRate?color.unknown:accent,fontVariantNumeric:"tabular-nums"}}>{summaryAmount}</strong>
+   <span>CONSOMMATION {expanded?"⌃":"⌄"}</span>
+  </button>
+  <section id="regie-consumption" className="regie-expand regie-kpi-detail" aria-label="Consommation et budget" hidden={!expanded}>
+  {expanded&&<div style={{display:"grid",gap:12}}>
   <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",gap:6}}>
    <h2 style={{margin:0,fontSize:17,color:"#e4f0ff"}}>📊 CONSOMMATION EN DIRECT</h2>
    <span style={{fontSize:12,color:stale?"#ffd28b":"#77edb0"}}>{stale?"● Données à confirmer":"● Actualisation 30 s"}</span>
@@ -62,6 +65,7 @@ export default function ConsumptionPanel({stats:incomingStats,error}){
    </details>
    <small style={{color:"#d1def3",lineHeight:1.4}}>Estimation partielle hors franchises, taxes, abonnements, stockage, trafic statique (photos), accès Firebase directs et frais réseau non mesurés. Les compteurs de session repartent à zéro au redémarrage. Ce n'est ni la facture réelle ni un plafond garanti.</small>
   </>}
-  </div>
- </details>;
+  </div>}
+ </section>
+ </>;
 }

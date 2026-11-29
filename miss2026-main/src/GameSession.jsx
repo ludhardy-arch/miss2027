@@ -2,6 +2,7 @@ import React,{useContext,useEffect,useRef,useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {AppContext} from "./context/AppContext";
 import {auth} from "./firebase";
+import {playerSessionKey} from "./testPlayerSession.mjs";
 import {contestAccessClosed,submitRecoverableVote} from "./sessionRecovery.mjs";
 import Player from "./pages/Player";
 import Waiting from "./pages/Waiting";
@@ -28,7 +29,7 @@ export default function GameSession({user,setUser,waiting}){
  const [view,setView]=useState(null),[failure,setFailure]=useState("");
  const [showGroup,setShowGroup]=useState(null);
  const serial=useRef(0),alive=useRef(false),missing=useRef(0);
- const leave=()=>{try{sessionStorage.setItem("miss_manual_exit",user.uid);}catch{}setUser(null);navigate("/login",{replace:true});};
+ const leave=()=>{try{sessionStorage.setItem(playerSessionKey("miss_manual_exit"),user.uid);}catch{}setUser(null);navigate("/login",{replace:true});};
  const gameLive=useRef(false),confirmed=useRef(null);
  function receive(data){
    if(contestAccessClosed(data)){setView(null);setUser(null);navigate("/login",{replace:true});return;}

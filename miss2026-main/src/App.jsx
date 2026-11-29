@@ -12,7 +12,7 @@ import {
 
 import Login from "./pages/Login";
 import Demo from "./pages/Demo";
-import {adminSessionUrl} from "./testPlayerSession.mjs";
+import {adminSessionUrl,playerSessionKey} from "./testPlayerSession.mjs";
 import GameSession from "./GameSession";
 
 import { AppContext } from "./context/AppContext";
@@ -32,7 +32,7 @@ export default function App() {
 function RouterContent() {
   const [user, setUser] = useState(() => {
     try {
-      const saved = sessionStorage.getItem("miss_user");
+      const saved = sessionStorage.getItem(playerSessionKey("miss_user"));
       return saved ? JSON.parse(saved) : null;
     } catch {
       return null;
@@ -77,7 +77,7 @@ function RouterContent() {
           const data=await res.json();
           if(!current())return;
           if(!data||typeof data!=="object"||!("group" in data))throw Error("Réponse de reconnexion incomplète.");
-          let manual=false;try{manual=sessionStorage.getItem("miss_manual_exit")===firebaseUser.uid;}catch{}
+          let manual=false;try{manual=sessionStorage.getItem(playerSessionKey("miss_manual_exit"))===firebaseUser.uid;}catch{}
           setUser(restoredPlayer(firebaseUser.uid,data,manual));
           setRecoveryError("");setAuthReady(true);
         }catch(e){
@@ -101,8 +101,8 @@ function RouterContent() {
 
   useEffect(() => {
     if (!authReady) return;
-    try{if (user) sessionStorage.setItem("miss_user", JSON.stringify(user));
-    else sessionStorage.removeItem("miss_user");}catch{}
+    try{if (user) sessionStorage.setItem(playerSessionKey("miss_user"), JSON.stringify(user));
+    else sessionStorage.removeItem(playerSessionKey("miss_user"));}catch{}
   }, [user,authReady]);
 
   useEffect(() => {

@@ -9,6 +9,7 @@ import ChatBubble from "../components/ChatBubble";
 import RulesToggle from "../components/RulesToggle";
 import SelectionBubble from "../components/SelectionBubble";
 import { CANDIDATES } from "../data/candidates";
+import {playerSessionKey} from "../testPlayerSession.mjs";
 import {draftKeys,readSaved,writeSaved,sanitizeDraft} from "../sessionRecovery.mjs";
 const draftStorage=()=>{const stores=[];try{stores.push(window.localStorage);}catch{}try{stores.push(window.sessionStorage);}catch{}return stores;};
 
@@ -43,7 +44,7 @@ export default function Player({ user, setUser, demo = false, demoDraftStores = 
     if (!window.confirm("Voulez-vous vraiment vous déconnecter ?")) return;
 
     // Keep anonymous Firebase identity so this browser can reclaim the pseudo.
-    try{sessionStorage.setItem("miss_manual_exit",user.uid);sessionStorage.removeItem("miss_user");}catch{}
+    try{sessionStorage.setItem(playerSessionKey("miss_manual_exit"),user.uid);sessionStorage.removeItem(playerSessionKey("miss_user"));}catch{}
     setUser(null);
     navigate("/login", { replace: true });
   };

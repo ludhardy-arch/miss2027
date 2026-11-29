@@ -2,7 +2,7 @@ import React, { useContext, useState, useEffect, useRef } from "react";
 import { AppContext } from "../context/AppContext";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { auth, simulatedPlayerApp } from "../firebase";
-import {TEST_ORIGIN,testPlayerUrl,adminSessionUrl} from "../testPlayerSession.mjs";
+import {TEST_ORIGIN,testPlayerUrl,adminSessionUrl,playerSessionKey} from "../testPlayerSession.mjs";
 import MultiGroupChat from "../components/MultiGroupChat";
 import RulesToggle from "../components/RulesToggle";
 import InvitationPreview from "../components/InvitationPreview";
@@ -225,7 +225,7 @@ export default function Login({ setUser }) {
       const result=await groupRequest("/groups/recovery/login",{pseudo:recoveryPseudo.trim(),password:recoveryInput});
       if(!result.token||!result.uid)throw Error("Récupération non confirmée.");
       await setPersistence(auth,browserLocalPersistence);
-      try{sessionStorage.removeItem("miss_manual_exit");}catch{}
+      try{sessionStorage.removeItem(playerSessionKey("miss_manual_exit"));}catch{}
       const credential=await signInWithCustomToken(auth,result.token);
       if(credential.user.uid!==result.uid)throw Error("Identité non confirmée.");
       setRecoveryInput("");
@@ -396,7 +396,7 @@ export default function Login({ setUser }) {
       const result=await groupRequest("/game/enter",{});
       const uid=auth.currentUser?.uid;
       if(!uid||!result.group?.id||!result.gameId)throw Error("Entrée dans le concours non confirmée.");
-      try{sessionStorage.removeItem("miss_manual_exit");}catch{}
+      try{sessionStorage.removeItem(playerSessionKey("miss_manual_exit"));}catch{}
       setUser({role:"player",uid,pseudo:result.group.pseudo,groupId:result.group.id,groupName:result.group.name,gameId:result.gameId});
       navigate("/player",{replace:true});
     }catch(err){setError(err.message||"Accès impossible.");}

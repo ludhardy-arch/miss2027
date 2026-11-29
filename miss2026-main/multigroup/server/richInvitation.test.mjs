@@ -4,12 +4,12 @@ import {readFileSync} from "node:fs";
 import vm from "node:vm";
 import {richInvitationLink} from "../../src/components/invitationImage.mjs";
 const token="a".repeat(64);
-const origin="https://miss2027-test.onrender.com";
+const origin="https://miss2027.onrender.com";
 const html=readFileSync(new URL("../../public/invitation.html",import.meta.url),"utf8");
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
-test("rich link keeps the original group token and dedicated test API",()=>{
+test("rich link keeps the original group token and dedicated official API",()=>{
  const old=origin+"/#/login?invite="+token;
- assert.equal(richInvitationLink(old),"https://miss2027-test-api.onrender.com/invitation/v3/"+token);
+ assert.equal(richInvitationLink(old),"https://miss2027-api.onrender.com/invitation/v3/"+token);
  assert.throws(()=>richInvitationLink(origin+"/#/login?invite=invalid"));
 });
 test("preview page redirects only to original group route",()=>{
@@ -23,7 +23,7 @@ test("preview page redirects only to original group route",()=>{
  assert.equal(target,undefined);
 });
 test("public preview is generic and references a real PNG",()=>{
- assert.match(html,/property="og:image" content="https:\/\/miss2027-test\.onrender\.com\/images\/invitation-link-preview-v1\.png"/);
+ assert.match(html,/property="og:image" content="https:\/\/miss2027\.onrender\.com\/images\/invitation-link-preview-v1\.png"/);
  const png=readFileSync(new URL("../../public/images/invitation-link-preview-v1.png",import.meta.url));
  assert.equal(png.readUInt32BE(16),480);
  assert.equal(png.readUInt32BE(20),252);

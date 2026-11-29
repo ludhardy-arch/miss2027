@@ -1,0 +1,33 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "miss2027": {
+        "demoEnabled": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === '__PRODUCTION_ADMIN_UID__' && auth.token.firebase.sign_in_provider === 'google.com'",
+          ".validate": "newData.isBoolean()"
+        },
+        "connectionsOpen": {
+          ".read": "auth != null"
+        },
+        "votesOpen": {
+          ".read": "auth != null"
+        },
+        "tour": {
+          ".read": "auth != null"
+        },
+        "finaleStarted": {
+          ".read": "auth != null"
+        },
+        "gameId": {
+          ".read": "auth != null"
+        },
+        "adminSelections": {
+          ".read": "auth != null && auth.uid === '__PRODUCTION_ADMIN_UID__' && auth.token.firebase.sign_in_provider === 'google.com'"
+        }
+      }
+    }
+  }
+}

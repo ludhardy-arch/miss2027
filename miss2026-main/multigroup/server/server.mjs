@@ -18,25 +18,27 @@ import {previewToken,previewDetails,previewPage} from "./richInvitation.mjs";
 import {enterGame,gameView,castVote,adminGameView,advanceRound,publishFinal,setVoteOpening,setConnectionOpening,protectedControlChange,scheduledOpening} from "./game.mjs";
 import {REGISTRATION_OPEN_AT} from "../../src/contestSchedule.mjs";
 
-const PROJECT="miss2027-test-v2";
-const DATABASE="https://miss2027-test-v2-default-rtdb.europe-west1.firebasedatabase.app";
-const ORIGIN="https://miss2027-test.onrender.com";
-const registrationEnabled=process.env.ENABLE_TEST_REGISTRATION==="true";
-const diagnosticEnabled=process.env.ENABLE_TEST_FIREBASE_CHECK==="true";
+const PROJECT="miss2027";
+const DATABASE="https://miss2027-default-rtdb.europe-west1.firebasedatabase.app";
+const ORIGIN="https://miss2027.onrender.com";
+const ADMIN_UID=process.env.PRODUCTION_ADMIN_UID||"";
+const registrationEnabled=process.env.ENABLE_PRODUCTION_REGISTRATION==="true";
+const diagnosticEnabled=process.env.ENABLE_PRODUCTION_FIREBASE_CHECK==="true";
 if(!registrationEnabled&&!diagnosticEnabled) {
   // Dormant service: never initializes Firebase or accepts registration requests.
   http.createServer((req,res)=>{
     res.writeHead(req.url==="/health"?200:503,{"Content-Type":"application/json","Cache-Control":"no-store"});
-    res.end(JSON.stringify({testOnly:true,registrationEnabled:false}));
+    res.end(JSON.stringify({testOnly:false,registrationEnabled:false}));
   }).listen(Number(process.env.PORT||3000),"0.0.0.0");
 } else {
+if(!/^[a-zA-Z0-9_-]{1,128}$/.test(ADMIN_UID))throw Error("Production admin UID required");
 let credentials;
-try { credentials=JSON.parse(process.env.FIREBASE_TEST_SERVICE_ACCOUNT_JSON||"{}"); }
-catch { throw Error("Test Firebase credential is not valid JSON"); }
-if(credentials.project_id!==PROJECT || credentials.client_email!=="miss2027-test-api@"+PROJECT+".iam.gserviceaccount.com") throw Error("Only the dedicated test Firebase service account is allowed");
+try { credentials=JSON.parse(process.env.FIREBASE_PRODUCTION_SERVICE_ACCOUNT_JSON||"{}"); }
+catch { throw Error("Production Firebase credential is not valid JSON"); }
+if(credentials.project_id!==PROJECT || credentials.client_email!=="miss2027-api@"+PROJECT+".iam.gserviceaccount.com") throw Error("Only the dedicated production Firebase service account is allowed");
 let app;
 try { app=initializeApp({credential:cert(credentials),projectId:PROJECT,databaseURL:DATABASE}); }
-catch { throw Error("Test Firebase credential could not be initialized"); }
+catch { throw Error("Production Firebase credential could not be initialized"); }
 const auth=getAuth(app);
 // Separate domain-derived encryption key; no recoverable password in the DB in clear text.
 const cardKey=invitationKey(credentials.private_key);
@@ -92,7 +94,7 @@ async function atomic(operation,target=registry,verify=null){
 }
 const ioStats={startedAt:Date.now(),reads:0,writes:0,conflicts:0,downloadedBytes:0,uploadedBytes:0,apiReplyBytes:0,apiReplies:0,socketReplyBytes:0};
 // Optional soft guard. Disabled until the owner chooses a threshold.
-const chatBudgetBytes=Math.max(0,Number(process.env.TEST_CHAT_READ_BUDGET_BYTES)||0);
+const chatBudgetBytes=Math.max(0,Number(process.env.PROD_CHAT_READ_BUDGET_BYTES)||0);
 const chatBudgetReached=()=>chatBudgetBytes>0&&ioStats.downloadedBytes>=chatBudgetBytes;
 async function measuredJson(response){
  const raw=await response.text();ioStats.downloadedBytes+=Buffer.byteLength(raw);
@@ -158,12 +160,12 @@ async function verifyTestFirebase(){
     check("databaseWrite",async()=>{
       const ref=getDatabase(app).ref("_testDiagnostics/"+randomUUID());
       try{
-        await ref.set({testOnly:true});
-        if((await ref.get()).val()?.testOnly!==true)throw Error("verification_failed");
+        await ref.set({productionDiagnostic:true});
+        if((await ref.get()).val()?.productionDiagnostic!==true)throw Error("verification_failed");
       }finally{await ref.remove();}
     })
   ]);
-  console.log("TEST_FIREBASE_CHECK "+JSON.stringify(readiness));
+  console.log("PROD_FIREBASE_CHECK "+JSON.stringify(readiness));
 }
 const ready=()=>Object.values(readiness).every(value=>value==="ok");
 void verifyTestFirebase();
@@ -178,9 +180,9 @@ async function ensureScheduledOpening(){
    const result=await directRootChange(root=>scheduledOpening(root,Date.now()),undefined,"admin");
    if(result.status===200||result.body?.error==="schedule_already_handled"){
     openingHandled=true;
-    if(result.status===200)console.log("TEST_SCHEDULED_OPENING "+JSON.stringify(result.body));
+    if(result.status===200)console.log("PROD_SCHEDULED_OPENING "+JSON.stringify(result.body));
    }
-  }catch{console.warn("TEST_SCHEDULED_OPENING_RETRY");}
+  }catch{console.warn("PROD_SCHEDULED_OPENING_RETRY");}
   finally{nextOpeningCheck=Date.now()+5000;openingJob=null;}
  })();
  return openingJob;
@@ -191,7 +193,7 @@ let previewWindow=0,previewCount=0,previewJobs=0;
 const server=http.createServer(async(req,res)=>{
   try {
     const url=new URL(req.url,"http://localhost");
-    if(url.pathname==="/health"&&req.method==="GET")return reply(res,ready()?200:503,{ok:ready(),testOnly:true,registrationEnabled:registrationEnabled&&ready(),firebase:readiness});
+    if(url.pathname==="/health"&&req.method==="GET")return reply(res,ready()?200:503,{ok:ready(),testOnly:false,registrationEnabled:registrationEnabled&&ready(),firebase:readiness});
     const publicToken=previewToken(url.pathname);
     if(publicToken&&["GET","HEAD"].includes(req.method)){
       let details=null;
@@ -211,14 +213,14 @@ const server=http.createServer(async(req,res)=>{
     res.setHeader("Access-Control-Allow-Methods","GET, POST, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers","Authorization, Content-Type");
     if(req.method==="OPTIONS"){res.writeHead(204);return res.end();}
-    if(!registrationEnabled||!ready())return reply(res,503,{error:"test_registration_disabled"});
+    if(!registrationEnabled||!ready())return reply(res,503,{error:"production_registration_disabled"});
     const bearer=/^Bearer ([^\s]+)$/.exec(req.headers.authorization||"");
     if(!bearer)return reply(res,401,{error:"authentication_required"});
     let user;
     try{user=await auth.verifyIdToken(bearer[1],true);}catch{return reply(res,401,{error:"invalid_token"});}
     const uid=user.uid;
     if(!/^[a-zA-Z0-9_-]{1,128}$/.test(uid)||["__proto__","constructor","prototype"].includes(uid))return reply(res,403,{error:"unsupported_identity"});
-    const isRegie=uid==="fma5bvfcCRYoS1kBf0CUFdBVowJ3"&&user.firebase?.sign_in_provider==="google.com";
+    const isRegie=uid===ADMIN_UID&&user.firebase?.sign_in_provider==="google.com";
     const lane=trafficLane(url.pathname,req.method,isRegie);
     if(!traffic.allow(lane,uid))return reply(res,429,{error:lane==="chat"?"chat_busy":"too_many_requests"});
     await ensureScheduledOpening();
@@ -236,7 +238,7 @@ const server=http.createServer(async(req,res)=>{
       return reply(res,result.status,result.body);
     }
     if(url.pathname==="/admin/feedback"){
-      if(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
+      if(uid!==ADMIN_UID||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
       if(req.method==="GET"){
         const access=await directRootAccess("feedbackArchive/miss2027");
         const archive=(await access.read()).state;
@@ -253,30 +255,30 @@ const server=http.createServer(async(req,res)=>{
       return reply(res,405,{error:"method_not_allowed"});
     }
     if(req.method==="GET"&&url.pathname==="/admin/chat/alerts"){
-      if(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
+      if(uid!==ADMIN_UID||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
       const rooms=adminAlertDirectory(await readCache.get());
-      if(rooms.length)console.log("TEST_ADMIN_ALERT_READ "+JSON.stringify({rooms:rooms.length,total:rooms.reduce((n,r)=>n+r.count,0)}));
+      if(rooms.length)console.log("PROD_ADMIN_ALERT_READ "+JSON.stringify({rooms:rooms.length,total:rooms.reduce((n,r)=>n+r.count,0)}));
       return reply(res,200,{rooms});
     }
     if(req.method==="POST"&&url.pathname==="/admin/vote-reminders"){
-      if(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
+      if(uid!==ADMIN_UID||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
       if(limited("bulk-reminder:"+uid,5))return reply(res,429,{error:"too_many_requests"});
       const b=await body(req),id=randomUUID(),now=Date.now();
       const result=await directRootChange(root=>remindNonVoters(root,{uid,admin:true,gameId:b.gameId,tour:b.tour,id,now}),undefined,"admin");
       if(result.status!==200)return reply(res,result.status,result.body);
       const {receipts,...summary}=result.body;
       const verified=verifyNonVoterReminders(await directRootRead(),receipts,b.gameId,b.tour);
-      console.log("TEST_BULK_VOTE_REMINDER "+JSON.stringify({...summary,verified}));
+      console.log("PROD_BULK_VOTE_REMINDER "+JSON.stringify({...summary,verified}));
       if(!verified)return reply(res,409,{error:"reminder_not_verified"});
       return reply(res,200,{...summary,verified:true});
     }
     if(url.pathname==="/chat"||url.pathname==="/admin/chat"){
       const admin=url.pathname==="/admin/chat";
-      if(admin&&(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com"))return reply(res,403,{error:"admin_required"});
+      if(admin&&(uid!==ADMIN_UID||user.firebase?.sign_in_provider!=="google.com"))return reply(res,403,{error:"admin_required"});
       if(req.method==="GET"){
         const pressure=voteQueue.stats().pending>=64||writeScheduler.stats().pending.admin>0;
         const view=chatView(await readCache.get({allowFetch:admin||(!chatBudgetReached()&&!pressure)}),{uid,admin,groupId:url.searchParams.get("groupId")});
-        if(view.code)console.log("TEST_CHAT_READ "+JSON.stringify({status:403,error:view.code,admin}));
+        if(view.code)console.log("PROD_CHAT_READ "+JSON.stringify({status:403,error:view.code,admin}));
         return reply(res,view.code?403:200,view.code?{error:view.code}:chatDelta(view.result,{first:url.searchParams.get("first"),last:url.searchParams.get("last"),digest:url.searchParams.get("digest")}));
       }
       if(req.method==="POST"){
@@ -291,7 +293,7 @@ const server=http.createServer(async(req,res)=>{
           const reports=fresh?.events?.miss2027?.chatReports?.[result.body.roomId]||{};
           const verified=result.body.clearedIds.every(key=>reports[key]?.status==="resolved");
           const rooms=adminAlertDirectory(fresh);
-          console.log("TEST_CLEAR_ROOM_ALERTS "+JSON.stringify({verified,cleared:result.body.clearedIds.length,remaining:rooms.find(r=>r.id===result.body.roomId)?.count||0}));
+          console.log("PROD_CLEAR_ROOM_ALERTS "+JSON.stringify({verified,cleared:result.body.clearedIds.length,remaining:rooms.find(r=>r.id===result.body.roomId)?.count||0}));
           if(!verified)return reply(res,409,{error:"clear_alert_not_verified"});
           return reply(res,200,{...result.body,verified:true,rooms});
         }
@@ -299,7 +301,7 @@ const server=http.createServer(async(req,res)=>{
           const fresh=await directRootRead();
           const message=fresh?.events?.miss2027?.chats?.[b.groupId]?.[result.body.messageId];
           const verified=message?.kind==="vote_reminder"&&message.targetUid===b.targetUid&&message.gameId===b.gameId&&message.tour===b.tour;
-          console.log("TEST_VOTE_REMINDER "+JSON.stringify({verified,alreadySent:result.body.alreadySent===true}));
+          console.log("PROD_VOTE_REMINDER "+JSON.stringify({verified,alreadySent:result.body.alreadySent===true}));
           if(!verified)return reply(res,409,{error:"reminder_not_verified"});
           return reply(res,200,{...result.body,verified:true});
         }
@@ -307,17 +309,17 @@ const server=http.createServer(async(req,res)=>{
           const receipt={uid,roomId:result.body.roomId,reportId:result.body.reportId};
           const fresh=await directRootRead(),verified=verifyRoomReport(fresh,receipt);
           const pending=adminAlertDirectory(fresh).find(r=>r.id===receipt.roomId)?.count||0;
-          console.log("TEST_ROOM_REPORT "+JSON.stringify({verified,pending,alreadyReported:result.body.alreadyReported===true}));
+          console.log("PROD_ROOM_REPORT "+JSON.stringify({verified,pending,alreadyReported:result.body.alreadyReported===true}));
           if(!verified)return reply(res,409,{error:"report_not_verified"});
           return reply(res,200,{...result.body,verified:true});
         }
-        console.log("TEST_CHAT_WRITE "+JSON.stringify({action,status:result.status,error:result.body?.error,admin,accepted:result.body?.accepted===true}));
+        console.log("PROD_CHAT_WRITE "+JSON.stringify({action,status:result.status,error:result.body?.error,admin,accepted:result.body?.accepted===true}));
         return reply(res,result.status,result.body);
       }
       return reply(res,405,{error:"method_not_allowed"});
     }
     if(url.pathname==="/admin/game"||url.pathname==="/admin/round"||url.pathname==="/admin/finale"||url.pathname==="/admin/votes"||url.pathname==="/admin/connections"){
-      if(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
+      if(uid!==ADMIN_UID||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
       if(req.method==="GET"&&url.pathname==="/admin/game"){const root=await readCache.get();return reply(res,200,{...adminGameView(root),feedbackUnread:feedbackUnread(feedbackArchive(root)),loadStats:loadStats()});}
       if(req.method==="POST"&&["/admin/votes","/admin/connections"].includes(url.pathname)){
         const b=await body(req),kind=url.pathname.endsWith("/votes")?"votes":"connections";
@@ -326,7 +328,7 @@ const server=http.createServer(async(req,res)=>{
           before=registrationCounts(root);
           return protectedControlChange(root,r=>(kind==="votes"?setVoteOpening:setConnectionOpening)(r,{gameId:b.gameId,open:b.open,now:Date.now()}));
         },undefined,"admin");
-        console.log("TEST_ADMIN_CONTROL "+JSON.stringify({kind,open:b.open===true,status:result.status,error:result.body?.error||null,before,after:result.status===200?registrationCounts(result.state):null}));
+        console.log("PROD_ADMIN_CONTROL "+JSON.stringify({kind,open:b.open===true,status:result.status,error:result.body?.error||null,before,after:result.status===200?registrationCounts(result.state):null}));
         return reply(res,result.status,result.body);
       }
       if(req.method==="POST"&&url.pathname==="/admin/finale"){
@@ -343,27 +345,27 @@ const server=http.createServer(async(req,res)=>{
       return reply(res,405,{error:"method_not_allowed"});
     }
     if(req.method==="POST"&&url.pathname==="/admin/group/delete"){
-      if(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
+      if(uid!==ADMIN_UID||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
       if(limited("admin-group-delete:"+uid,10))return reply(res,429,{error:"too_many_requests"});
       const b=await body(req);
       const result=await directRootChange(root=>deleteGroup(root,{groupId:b.groupId,gameId:b.gameId,confirmation:b.confirmation,confirmed:b.confirmed}),root=>verifyGroupDeleted(root,b.groupId),"admin");
       if(result.status===200){
         if(!verifyGroupDeleted(await directRootRead(),b.groupId))return reply(res,409,{error:"group_delete_not_verified"});
-        console.log("TEST_GROUP_DELETE "+JSON.stringify({verified:true,retained:result.body.retained,unregistered:result.body.unregistered}));
+        console.log("PROD_GROUP_DELETE "+JSON.stringify({verified:true,retained:result.body.retained,unregistered:result.body.unregistered}));
         return reply(res,200,{...result.body,verified:true});
       }
       return reply(res,result.status,result.body);
     }
     if(req.method==="POST"&&url.pathname==="/admin/player/remove"){
-      if(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
+      if(uid!==ADMIN_UID||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
       if(limited("admin-remove:"+uid,10))return reply(res,429,{error:"too_many_requests"});
       const b=await body(req),now=Date.now();
       const result=await directRootChange(root=>removePlayerFromGroup(root,{targetUid:b.targetUid,groupId:b.groupId,gameId:b.gameId,confirmed:b.confirmed,now}),undefined,"admin");
-      console.log("TEST_ADMIN_REMOVE "+JSON.stringify({status:result.status,error:result.body?.error||null,remaining:result.body?.remaining}));
+      console.log("PROD_ADMIN_REMOVE "+JSON.stringify({status:result.status,error:result.body?.error||null,remaining:result.body?.remaining}));
       return reply(res,result.status,result.body);
     }
     if(req.method==="POST"&&url.pathname==="/admin/player/restore"){
-      if(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
+      if(uid!==ADMIN_UID||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
       if(limited("admin-restore:"+uid,10))return reply(res,429,{error:"too_many_requests"});
       const b=await body(req);
       const result=await directRootChange(root=>restorePlayerRegistration(root,{targetUid:b.targetUid,gameId:b.gameId,confirmed:b.confirmed}),undefined,"admin");
@@ -373,18 +375,18 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==="POST"&&url.pathname==="/admin/reset"){
       // Verify the same test administrator identity as Firebase RTDB rules.
       // Never trust a client role, a group password, or an email address.
-      if(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
+      if(uid!==ADMIN_UID||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
       if(limited("reset:"+uid,4))return reply(res,429,{error:"too_many_requests"});
       const b=await body(req);
       const word=b.kind==="game"?"JEU":b.kind==="registrations"?"INSCRIPTIONS":null;
       if(!word||b.confirmation!==word||b.confirmed!==true)return reply(res,400,{error:"invalid_reset"});
       const id=Date.now()+"-"+randomUUID();
       const result=await directReset(b.kind,id);
-      console.log("TEST_ADMIN_RESET "+b.kind+" "+JSON.stringify(result.status===200?{verified:result.body.verified,before:result.body.before,remaining:result.body.remaining}:{error:result.body.error,reasons:result.body.reasons||[]}));
+      console.log("PROD_ADMIN_RESET "+b.kind+" "+JSON.stringify(result.status===200?{verified:result.body.verified,before:result.body.before,remaining:result.body.remaining}:{error:result.body.error,reasons:result.body.reasons||[]}));
       return reply(res,result.status,result.body);
     }
     if(req.method==="POST"&&url.pathname==="/game/enter"){
-      if(uid==="fma5bvfcCRYoS1kBf0CUFdBVowJ3")return reply(res,403,{error:"admin_cannot_register"});
+      if(uid===ADMIN_UID)return reply(res,403,{error:"admin_cannot_register"});
       const now=Date.now();
       const result=await entryQueue.enqueue(root=>enterGame(root,{uid,now}));
       return reply(res,result.status,result.body);
@@ -409,7 +411,7 @@ const server=http.createServer(async(req,res)=>{
       return reply(res,200,{group:{...view.result.group,memberCount:Object.keys(group.members||{}).length,rejoinRequired:!!group.removedMembers?.[uid],requestPending:!!group.removedMembers?.[uid]?.requestedAt},...(card?{password:card.password}:{})});
     }
     if(req.method==="POST"&&url.pathname==="/groups/invite/join"){
-      if(uid==="fma5bvfcCRYoS1kBf0CUFdBVowJ3")return reply(res,403,{error:"admin_cannot_register"});
+      if(uid===ADMIN_UID)return reply(res,403,{error:"admin_cannot_register"});
       const b=await body(req);
       if(!validInvite(b.token)||!validString(b.pseudo,1,24))return reply(res,400,{error:"invalid_fields"});
       const digest=digestInvite(b.token),now=Date.now();
@@ -464,7 +466,7 @@ const server=http.createServer(async(req,res)=>{
         }
         const token=reuse?b.reuseToken:["invite","prepare_invite"].includes(b.action)?randomBytes(32).toString("hex"):null;
         const result=await directRootChange(root=>manageGroup(root,{uid,groupId:b.groupId,action:b.action,value:b.value,targetUid:b.targetUid,digest:token?digestInvite(token):undefined,verifiedSecret,reuse}));
-        console.log("TEST_OWNER_ACTION "+JSON.stringify({action:["invite","prepare_invite","remove","revoke"].includes(b.action)?b.action:"invalid",status:result.status,error:result.body?.error||null}));
+        console.log("PROD_OWNER_ACTION "+JSON.stringify({action:["invite","prepare_invite","remove","revoke"].includes(b.action)?b.action:"invalid",status:result.status,error:result.body?.error||null}));
         return reply(res,result.status,result.status===200&&token?{...result.body,token}:result.body);
       }
       return reply(res,405,{error:"method_not_allowed"});
@@ -475,12 +477,12 @@ const server=http.createServer(async(req,res)=>{
       if(!validString(b.pseudo,1,24)||!validString(b.password,6,128))return reply(res,403,{error:"recovery_invalid"});
       const key=normalizePseudo(b.pseudo);
       if(limited("recovery-target:"+key,12))return reply(res,429,{error:"too_many_requests"});
-      const view=await authenticateGroupMember({read:directRootRead,matches,requesterUid:uid,pseudo:b.pseudo,password:b.password,adminUid:"fma5bvfcCRYoS1kBf0CUFdBVowJ3"});
-      if(view.code){console.log("TEST_ACCOUNT_LOGIN "+JSON.stringify({status:403,error:view.code}));return reply(res,403,{error:view.code});}
+      const view=await authenticateGroupMember({read:directRootRead,matches,requesterUid:uid,pseudo:b.pseudo,password:b.password,adminUid:ADMIN_UID});
+      if(view.code){console.log("PROD_ACCOUNT_LOGIN "+JSON.stringify({status:403,error:view.code}));return reply(res,403,{error:view.code});}
       const account=await auth.getUser(view.result.uid);
       if(account.disabled)return reply(res,403,{error:"recovery_invalid"});
       const token=await auth.createCustomToken(view.result.uid);
-      console.log("TEST_ACCOUNT_LOGIN "+JSON.stringify({status:200}));
+      console.log("PROD_ACCOUNT_LOGIN "+JSON.stringify({status:200}));
       return reply(res,200,{token,uid:view.result.uid});
     }
     if(req.method==="POST"&&url.pathname==="/groups/name"){
@@ -507,7 +509,7 @@ const server=http.createServer(async(req,res)=>{
       if(limited("public:"+uid,5))return reply(res,429,{error:"too_many_requests"});
       const b=await body(req);
       if(!validString(b.pseudo,1,24))return reply(res,400,{error:"invalid_fields"});
-      if(uid==="fma5bvfcCRYoS1kBf0CUFdBVowJ3")return reply(res,403,{error:"admin_cannot_register"});
+      if(uid===ADMIN_UID)return reply(res,403,{error:"admin_cannot_register"});
       const now=Date.now();
       const result=await entryQueue.enqueue(root=>locked(root)&&!membershipView(root?.events?.miss2027?.registration,uid)?{code:"membership_locked"}:registerPublic(root,{uid,pseudo:b.pseudo.trim(),now}));
       return reply(res,result.status,result.body);
@@ -519,7 +521,7 @@ const server=http.createServer(async(req,res)=>{
       return reply(res,200,{groups:searchGroups(state,query).filter(g=>!membershipIds(state,uid).includes(g.id)).map(g=>({...g,memberCount:Object.keys(state.groups[g.id].members||{}).length,rejoinRequired:!!state.groups[g.id].removedMembers?.[uid],requestPending:!!state.groups[g.id].removedMembers?.[uid]?.requestedAt}))});
     }
     if(req.method==="POST"&&url.pathname==="/groups/create"){
-      if(uid==="fma5bvfcCRYoS1kBf0CUFdBVowJ3")return reply(res,403,{error:"admin_cannot_register"});
+      if(uid===ADMIN_UID)return reply(res,403,{error:"admin_cannot_register"});
       if(limited("create:"+uid,3))return reply(res,429,{error:"too_many_requests"});
       const b=await body(req);
       if(!validString(b.name,1,80)||!validString(b.pseudo,1,24)||!validString(b.password,6,128))return reply(res,400,{error:"invalid_fields"});
@@ -528,19 +530,19 @@ const server=http.createServer(async(req,res)=>{
       const inviteCard=sealInvitation(cardKey,{groupId:id,ownerUid:uid,password:b.password});
       const result=await directRootChange(root=>registrationChange(root,s=>(s?.epoch||null)!==epoch?{code:"registration_reset"}:createGroup(s,{uid,id,name:b.name.trim(),pseudo:b.pseudo.trim(),secret,now,inviteCard,additional:b.additional===true})));
       if(result.status!==200){
-        console.log("TEST_GROUP_CREATE "+JSON.stringify({status:result.status,error:result.body?.error||null}));
+        console.log("PROD_GROUP_CREATE "+JSON.stringify({status:result.status,error:result.body?.error||null}));
         return reply(res,result.status,result.body);
       }
       const view=ownerView(await directRootRead(),uid,id);
       if(view.code||view.result.group.id!==id){
-        console.log("TEST_GROUP_CREATE "+JSON.stringify({status:409,error:"creation_not_verified"}));
+        console.log("PROD_GROUP_CREATE "+JSON.stringify({status:409,error:"creation_not_verified"}));
         return reply(res,409,{error:"creation_not_verified"});
       }
-      console.log("TEST_GROUP_CREATE "+JSON.stringify({status:200,verified:true}));
+      console.log("PROD_GROUP_CREATE "+JSON.stringify({status:200,verified:true}));
       return reply(res,200,{...result.body,group:view.result.group});
     }
     if(req.method==="POST"&&url.pathname==="/groups/join"){
-      if(uid==="fma5bvfcCRYoS1kBf0CUFdBVowJ3")return reply(res,403,{error:"admin_cannot_register"});
+      if(uid===ADMIN_UID)return reply(res,403,{error:"admin_cannot_register"});
       if(limited("join:"+uid,5))return reply(res,429,{error:"too_many_requests"});
       const b=await body(req);
       if(!validId(b.id)||!validString(b.pseudo,1,24)||!validString(b.password,6,128))return reply(res,400,{error:"invalid_fields"});

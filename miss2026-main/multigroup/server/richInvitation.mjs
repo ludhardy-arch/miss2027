@@ -1,6 +1,6 @@
 import {invitationDigest,openInvitation} from "./invitationCard.mjs";
 import {invitationView} from "./management.mjs";
-const ORIGIN="https://miss2027-test.onrender.com";
+const ORIGIN="https://miss2027.onrender.com";
 const IMAGE=ORIGIN+"/images/invitation-link-preview-v1.png";
 export const previewToken=path=>/^\/invitation\/v3\/([a-f0-9]{64})$/.exec(path)?.[1]||null;
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);

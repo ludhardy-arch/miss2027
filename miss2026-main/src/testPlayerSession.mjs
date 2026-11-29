@@ -33,3 +33,14 @@ export function sessionAppName(href){
 export function authorizedAdmin(user,uid,provider){
  return !!uid&&user?.uid===uid&&user.isAnonymous===false&&provider==="google.com";
 }
+
+export function testPlayerUrls(href,count,makeId){
+ if(new URL(href).origin!==TEST_ORIGIN||![8,15].includes(count))return [];
+ const urls=[],seen=new Set();
+ for(let i=0;i<count;i++){
+  const url=testPlayerUrl(href,makeId());
+  if(!url||seen.has(url))return [];
+  seen.add(url);urls.push(url);
+ }
+ return urls;
+}

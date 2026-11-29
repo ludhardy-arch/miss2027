@@ -3,34 +3,19 @@ import {testPlayerAppName,isAdminSession,sessionAppName} from "./testPlayerSessi
 import { getDatabase } from "firebase/database";
 import { initializeAuth, browserLocalPersistence, browserSessionPersistence, browserPopupRedirectResolver } from "firebase/auth";
 
-// Test branch: no production fallback. Configure a separate Firebase project in Render.
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  databaseURL: import.meta.env.VITE_FIREBASE_DATABASE_URL,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  apiKey: "AIzaSyD14OqrBD-hEGyNQNOoSar_xTiwpWzlr8Y",
+  authDomain: "miss2027.firebaseapp.com",
+  databaseURL: "https://miss2027-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "miss2027",
+  storageBucket: "miss2027.firebasestorage.app",
+  messagingSenderId: "1094478454572",
+  appId: "1:1094478454572:web:eeb7973e0adb4648859689"
 };
 
-const required = ["apiKey", "authDomain", "databaseURL", "projectId", "messagingSenderId", "appId"];
-if (required.some((key) => !firebaseConfig[key]?.trim())) {
-  throw new Error("Firebase TEST : configuration indépendante manquante.");
-}
-const productionProject = "miss2027";
-const productionDatabase = "miss2027-default-rtdb.europe-west1.firebasedatabase.app";
-const dbURL = new URL(firebaseConfig.databaseURL);
-if (
-  dbURL.protocol !== "https:" ||
-  firebaseConfig.projectId.trim().toLowerCase() === productionProject ||
-  firebaseConfig.authDomain.trim().toLowerCase() === "miss2027.firebaseapp.com" ||
-  dbURL.hostname.toLowerCase().replace(/\.$/, "") === productionDatabase ||
-  firebaseConfig.messagingSenderId === "1094478454572" ||
-  firebaseConfig.appId.startsWith("1:1094478454572:")
-) {
-  throw new Error("Firebase TEST : la configuration de production est interdite.");
-}
+// Production project only. Never accept test credentials.
+if (firebaseConfig.projectId !== "miss2027" || firebaseConfig.databaseURL !== "https://miss2027-default-rtdb.europe-west1.firebasedatabase.app") throw Error("Configuration Firebase officielle invalide.");
+if (!/^[a-zA-Z0-9_-]{1,128}$/.test(import.meta.env.VITE_ADMIN_UID||"")) throw Error("Régie officielle : UID administrateur manquant.");
 
 // Named Firebase apps have independent auth persistence keys in the same browser.
 export const simulatedPlayerApp=testPlayerAppName(window.location.href);

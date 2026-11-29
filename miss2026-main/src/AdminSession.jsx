@@ -2,7 +2,7 @@ import React,{useEffect,useState} from "react";
 import {useLocation,useNavigate} from "react-router-dom";
 import {onAuthStateChanged,GoogleAuthProvider,signInWithPopup,signOut} from "firebase/auth";
 import {auth} from "./firebase";
-import {authorizedAdmin,TEST_ORIGIN} from "./testPlayerSession.mjs";
+import {authorizedAdmin,OFFICIAL_ORIGIN} from "./testPlayerSession.mjs";
 import Admin from "./pages/Admin";
 // A separate root for the dedicated Firebase app. Never mounts player Login.
 export default function AdminSession(){
@@ -43,6 +43,6 @@ export default function AdminSession(){
    <button type="button" onClick={connect} disabled={busy}>{busy?"Connexion…":"Se connecter avec Google"}</button>
    {error&&<button type="button" onClick={()=>{setReady(false);setError("");setRetry(n=>n+1);}}>Réessayer la vérification</button>}
   </>}
-  <p><a href={TEST_ORIGIN+"/#/login"} target="_blank" rel="noopener noreferrer" style={{color:"#c6d3ee"}}>Ouvrir le site des joueurs</a></p>
+  <p><a href={OFFICIAL_ORIGIN+"/#/login"} target="_blank" rel="noopener noreferrer" style={{color:"#c6d3ee"}}>Ouvrir le site des joueurs</a></p>
  </main>;
 }

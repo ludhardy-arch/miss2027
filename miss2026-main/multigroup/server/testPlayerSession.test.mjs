@@ -29,7 +29,9 @@ test("admin has dedicated persistent namespace, isolated from normal and simulat
  assert.notEqual(sessionAppName(testPlayerUrl(admin,a)),sessionAppName(testPlayerUrl(admin,b)));
  assert.equal(isAdminSession(TEST_ORIGIN+"/?testPlayer="+a+"#/admin"),false);
  assert.equal(testPlayerAppName(TEST_ORIGIN+"/?regie=1&testPlayer="+a),undefined);
- assert.equal(adminSessionUrl("https://miss2027.onrender.com"),null);
+ assert.equal(adminSessionUrl("https://miss2027.onrender.com"),"https://miss2027.onrender.com/?regie=1#/admin");
+ assert.equal(sessionAppName("https://miss2027.onrender.com/?regie=1#/admin"),"miss2027-official-regie");
+ assert.equal(adminSessionUrl("https://example.org"),null);
 });
 test("admin recovery never accepts player, anonymous or custom-token identity",()=>{
  assert.equal(authorizedAdmin({uid:"a",isAnonymous:false},"a","google.com"),true);

@@ -97,11 +97,11 @@ export default function Login({ setUser }) {
       try{
         const result=await groupRequest("/groups/pseudo",{pseudo:activePseudo.trim(),creating:screen==="create-group"});
         if(active)setPseudoCheck({key:pseudoKey,status:result.available===true?"available":"taken"});
-      }catch{if(active)setPseudoCheck({key:pseudoKey,status:"error"});}
+      }catch(e){if(active)setPseudoCheck({key:pseudoKey,status:e.code==="player_removed"?"removed":"error"});}
     },750);
     return()=>{active=false;clearTimeout(timer);};
   },[pseudoKey,pseudoRetry,firebaseIdentity]);
-  const pseudoFeedback=()=>!pseudoStatus?null:<div aria-live="polite" style={{fontSize:13,fontWeight:600,color:pseudoStatus==="available"?"#78ffbd":pseudoStatus==="taken"||pseudoStatus==="error"?"#ff929a":"#c6d3ee"}}>{pseudoStatus==="available"?"✓ Pseudo disponible":pseudoStatus==="taken"?"✗ Pseudo déjà pris":pseudoStatus==="error"?<>Vérification indisponible. <button type="button" onClick={()=>setPseudoRetry(n=>n+1)} style={{fontSize:12,padding:"3px 8px"}}>Réessayer</button></>:"Vérification du pseudo…"}</div>;
+  const pseudoFeedback=()=>!pseudoStatus?null:<div aria-live="polite" style={{fontSize:13,fontWeight:600,color:pseudoStatus==="available"?"#78ffbd":pseudoStatus==="taken"||pseudoStatus==="error"||pseudoStatus==="removed"?"#ff929a":"#c6d3ee"}}>{pseudoStatus==="available"?"✓ Pseudo disponible":pseudoStatus==="taken"?"✗ Pseudo déjà pris":pseudoStatus==="removed"?<>Ton inscription a été retirée par la régie. Contacte l’organisateur pour la réautoriser. <button type="button" onClick={()=>setPseudoRetry(n=>n+1)} style={{fontSize:12,padding:"3px 8px"}}>Réessayer</button></>:pseudoStatus==="error"?<>Vérification indisponible. <button type="button" onClick={()=>setPseudoRetry(n=>n+1)} style={{fontSize:12,padding:"3px 8px"}}>Réessayer</button></>:"Vérification du pseudo…"}</div>;
   const nameKey=screen==="create-group"&&creatorName.trim()?JSON.stringify([firebaseIdentity,gameId,creatorName.trim()]):"";
   const [nameCheck,setNameCheck]=useState({key:"",status:""});
   const [nameRetry,setNameRetry]=useState(0);

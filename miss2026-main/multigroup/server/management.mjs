@@ -94,6 +94,17 @@ export function removePlayer(root,{targetUid,groupId,gameId,confirmed,now}){
  return {state:next,result:{accepted:true,removedUid:targetUid,groupId,remaining:Object.keys(updated[groupId].members).length}};
 }
 
+// Only the authenticated regie may lift an exclusion. No votes or memberships are restored.
+export function restorePlayerRegistration(root,{targetUid,gameId,confirmed}){
+ const room=root?.rooms?.miss2027,event=eventOf(root),reg=event.registration;
+ if(confirmed!==true)return fail("confirmation_required");
+ if(!room?.gameId||String(room.gameId)!==gameId)return fail("game_changed");
+ if(room.finaleStarted===true||event.results)return fail("game_finished");
+ if(!safeUid(targetUid)||!isExcluded(reg,targetUid))return fail("not_excluded");
+ const registration={...reg,excluded:omitKey(reg.excluded,targetUid)};
+ return {state:replace(root,{...event,registration}),result:{accepted:true,restoredUid:targetUid}};
+}
+
 export function deleteGroup(root,{groupId,gameId,confirmation,confirmed}){
  const room=root?.rooms?.miss2027,event=eventOf(root),reg=event.registration;
  if(confirmed!==true||confirmation!=="SUPPRIMER")return fail("confirmation_required");

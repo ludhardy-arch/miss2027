@@ -32,7 +32,7 @@ test("owner UID alone authorizes management; members and strangers cannot manage
  assert.equal(manageGroup(r,{uid:"u1",action:"remove",targetUid:"u2"}).result.group.memberCount,1);
 });
 
-import {removePlayer} from "./management.mjs";
+import {removePlayer,restorePlayerRegistration} from "./management.mjs";
 import {membershipView,joinGroup,pseudoAvailable,registerPublic} from "./registration.mjs";
 import {gameView,castVote,adminGameView} from "./game.mjs";
 import {chatView} from "./chat.mjs";
@@ -75,4 +75,23 @@ test("prepared invitation verifies password and reuses current link without rota
  assert.equal(manageGroup(created.state,{...params,digest:d2,reuse:true}).code,"invitation_changed");
  assert.equal(JSON.stringify(created.result).includes("hash"),false);
  assert.deepEqual(created.state.events.miss2027.registration.groups.g.members,r.events.miss2027.registration.groups.g.members);
+});
+
+test("regie can lift only a selected exclusion and allow the original pseudo to register again",()=>{
+ let r=root();r.rooms.miss2027.gameId="game";r=manageGroup(r,{uid:"u1",action:"invite",digest:d}).state;
+ r=acceptInvitation(r,{uid:"u2",digest:d,pseudo:"Jen",now:1}).state;
+ r=acceptInvitation(r,{uid:"u3",digest:d,pseudo:"Rod",now:2}).state;
+ for(const uid of ["u2","u3"])r=removePlayer(r,{targetUid:uid,groupId:"g",gameId:"game",confirmed:true,now:3}).state;
+ const args={targetUid:"u2",gameId:"game",confirmed:true};
+ assert.equal(restorePlayerRegistration(r,{...args,confirmed:false}).code,"confirmation_required");
+ assert.equal(restorePlayerRegistration(r,{...args,gameId:"old"}).code,"game_changed");
+ assert.equal(adminGameView(r).excludedPlayers.length,2);
+ const out=restorePlayerRegistration(r,args);assert.equal(out.result.restoredUid,"u2");
+ const reg=out.state.events.miss2027.registration;
+ assert.equal(pseudoAvailable(reg,"Jen","u2"),true);assert.equal(pseudoAvailable(reg,"Rod","u3"),false);
+ assert.equal(membershipView(reg,"u2"),null);
+ const rejoin=acceptInvitation(out.state,{uid:"u2",digest:d,pseudo:"Jen",now:4});
+ assert.equal(rejoin.result.group.pseudo,"Jen");
+ assert.equal(acceptInvitation(rejoin.state,{uid:"u3",digest:d,pseudo:"Rod",now:5}).code,"player_removed");
+ assert.equal(adminGameView(rejoin.state).excludedPlayers.length,1);
 });

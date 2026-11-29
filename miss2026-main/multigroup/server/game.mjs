@@ -86,7 +86,8 @@ export function adminGameView(root){
    players[uid]=record;
  }
  const groups=Object.entries(event.registration?.groups||{}).map(([id,g])=>({id,name:g.name,type:g.type==="public"?"public":"private",memberCount:Object.keys(g.members||{}).length,ownerPseudo:g.members?.[g.ownerUid]?.pseudo||null})).sort((a,b)=>a.name.localeCompare(b.name,"fr"));
- return {players,groups,chatSummary:adminChatSummary(root),tour:Number(room.tour||1),gameId:String(room.gameId||""),votesOpen:room.votesOpen===true,groupCount:groups.length};
+ const excludedPlayers=Object.entries(event.registration?.excluded||{}).map(([uid,e])=>({uid,pseudo:e.pseudo,at:e.at||0})).sort((a,b)=>a.pseudo.localeCompare(b.pseudo,"fr"));
+ return {players,groups,excludedPlayers,chatSummary:adminChatSummary(root),tour:Number(room.tour||1),gameId:String(room.gameId||""),votesOpen:room.votesOpen===true,groupCount:groups.length};
 }
 export function advanceRound(root,{gameId,tour,selection}){
  const room=root?.rooms?.miss2027;

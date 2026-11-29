@@ -5,7 +5,7 @@ import {initializeApp,cert} from "firebase-admin/app";
 import {getAuth} from "firebase-admin/auth";
 import {getDatabase} from "firebase-admin/database";
 import {createGroup,joinGroup,searchGroups,registerPublic,membershipView,membershipViews,membershipIds,pseudoAvailable,normalizePseudo,groupNameAvailable,isExcluded} from "./registration.mjs";
-import {locked,ownerView,manageGroup,invitationView,acceptInvitation,removePlayer,deleteGroup,verifyGroupDeleted} from "./management.mjs";
+import {locked,ownerView,manageGroup,invitationView,acceptInvitation,removePlayer,restorePlayerRegistration,deleteGroup,verifyGroupDeleted} from "./management.mjs";
 import {chatView,chatAction,adminAlertDirectory,verifyRoomReport,remindNonVoters,verifyNonVoterReminders} from "./chat.mjs";
 import {resetContest,verifyReset,registrationCounts} from "./reset.mjs";
 import {conditionalWrite} from "./conditional.mjs";
@@ -321,6 +321,14 @@ const server=http.createServer(async(req,res)=>{
       console.log("TEST_ADMIN_REMOVE "+JSON.stringify({status:result.status,error:result.body?.error||null,remaining:result.body?.remaining}));
       return reply(res,result.status,result.body);
     }
+    if(req.method==="POST"&&url.pathname==="/admin/player/restore"){
+      if(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
+      if(limited("admin-restore:"+uid,10))return reply(res,429,{error:"too_many_requests"});
+      const b=await body(req);
+      const result=await directRootChange(root=>restorePlayerRegistration(root,{targetUid:b.targetUid,gameId:b.gameId,confirmed:b.confirmed}));
+      if(result.status===200&&isExcluded((await directRootRead())?.events?.miss2027?.registration,b.targetUid))return reply(res,409,{error:"restore_not_verified"});
+      return reply(res,result.status,result.body);
+    }
     if(req.method==="POST"&&url.pathname==="/admin/reset"){
       // Verify the same test administrator identity as Firebase RTDB rules.
       // Never trust a client role, a group password, or an email address.
@@ -444,6 +452,7 @@ const server=http.createServer(async(req,res)=>{
       const b=await body(req);
       if(!validString(b.pseudo,1,24)||!normalizePseudo(b.pseudo))return reply(res,400,{error:"invalid_fields"});
       const state=(await directRootRead())?.events?.miss2027?.registration;
+      if(isExcluded(state,uid))return reply(res,403,{error:"player_removed"});
       return reply(res,200,{available:pseudoAvailable(state,b.pseudo,b.creating===true&&!membershipView(state,uid)?null:uid)});
     }
     if(req.method==="GET"&&url.pathname==="/groups/me"){

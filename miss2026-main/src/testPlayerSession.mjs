@@ -44,3 +44,9 @@ export function testPlayerUrls(href,count,makeId){
  }
  return urls;
 }
+
+// Same-origin iframes share sessionStorage: namespace transient player state.
+export function playerSessionKey(key,href=window.location.href){
+ const name=testPlayerAppName(href);
+ return name?name+":"+key:key;
+}

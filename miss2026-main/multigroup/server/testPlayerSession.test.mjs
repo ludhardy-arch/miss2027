@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {TEST_ORIGIN,testPlayerAppName,testPlayerUrl,testPlayerUrls,adminSessionUrl,isAdminSession,sessionAppName,ADMIN_APP_NAME,authorizedAdmin} from "../../src/testPlayerSession.mjs";
+import {TEST_ORIGIN,testPlayerAppName,testPlayerUrl,testPlayerUrls,playerSessionKey,adminSessionUrl,isAdminSession,sessionAppName,ADMIN_APP_NAME,authorizedAdmin} from "../../src/testPlayerSession.mjs";
 const a="11111111-1111-4111-8111-111111111111",b="22222222-2222-4222-8222-222222222222";
 test("normal player keeps default Firebase app; simulated URLs use separate persistent namespaces",()=>{
  const first=testPlayerUrl(TEST_ORIGIN,a),second=testPlayerUrl(first,b);
@@ -50,4 +50,14 @@ test("batch launcher generates one to twenty separate persistent player namespac
  assert.deepEqual(testPlayerUrls("https://miss2027.onrender.com",8,()=>a),[]);
  for(const n of [0,21,100,1.5,"8",NaN])assert.deepEqual(testPlayerUrls(TEST_ORIGIN,n,()=>a),[]);
  assert.deepEqual(testPlayerUrls(TEST_ORIGIN,8,()=>a),[]);
+});
+
+test("same-origin iframe players isolate transient profile and manual exit keys",()=>{
+ const first=testPlayerUrl(TEST_ORIGIN,a),second=testPlayerUrl(TEST_ORIGIN,b);
+ for(const key of ["miss_user","miss_manual_exit"]){
+  assert.notEqual(playerSessionKey(key,first),playerSessionKey(key,second));
+  assert.equal(playerSessionKey(key,first.replace("#/login","#/waiting")),playerSessionKey(key,first));
+  assert.equal(playerSessionKey(key,TEST_ORIGIN),key);
+  assert.equal(playerSessionKey(key,adminSessionUrl(TEST_ORIGIN)),key);
+ }
 });

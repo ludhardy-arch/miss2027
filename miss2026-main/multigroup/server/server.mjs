@@ -10,7 +10,7 @@ import {chatView,chatAction,adminAlertDirectory,verifyRoomReport,remindNonVoters
 import {resetContest,verifyReset,registrationCounts} from "./reset.mjs";
 import {conditionalWrite} from "./conditional.mjs";
 import {feedbackKey,validFeedbackKey,feedbackPlayer,feedbackEntry,readFeedback,feedbackArchive,feedbackUnread,feedbackList} from "./feedback.mjs";
-import {createReadCache,createVoteQueue} from "./loadControl.mjs";
+import {createReadCache,createVoteQueue,createTrafficLimiter,createWriteScheduler,trafficLane} from "./loadControl.mjs";
 import {chatDelta} from "./chatDelta.mjs";
 import {authenticateGroupMember} from "./recovery.mjs";
 import {invitationKey,sealInvitation,openInvitation} from "./invitationCard.mjs";
@@ -48,14 +48,14 @@ function registrationChange(root,operation){if(locked(root))return {code:"member
 const validString=(v,min,max)=>typeof v==="string"&&v.trim().length>=min&&v.length<=max;
 const validId=v=>typeof v==="string"&&/^[a-f0-9-]{36}$/.test(v);
 const rate=new Map();
-const globalRate={count:0,until:0};
+const traffic=createTrafficLimiter();
+const writeScheduler=createWriteScheduler();
 let cryptoJobs=0;
 function limited(key,max,period=60000) {
   const now=Date.now();
-  if(globalRate.until<=now){globalRate.count=0;globalRate.until=now+60000;}
-  if(++globalRate.count>1500)return true; // Test-only ceiling; capacity still needs measuring.
-  if(rate.size>10000)for(const [k,v] of rate)if(v.until<=now)rate.delete(k);
-  if(rate.size>12000&&!rate.has(key))return true;
+  // Keep endpoint-specific abuse limits independent of global quotas.
+  if(rate.size>20000)for(const [k,v] of rate)if(v.until<=now)rate.delete(k);
+  if(rate.size>30000&&!rate.has(key))return true;
   let r=rate.get(key);
   if(!r||r.until<=now){r={count:0,until:now+period};rate.set(key,r);}
   return ++r.count>max;
@@ -120,14 +120,17 @@ async function directRootAccess(path=""){
 }
 async function directRootRead(){return (await (await directRootAccess()).read()).state;}
 const readCache=createReadCache(directRootRead);
-async function directRootChange(operation,verify){
-  readCache.invalidate();
-  try{const access=await directRootAccess();return await conditionalWrite({...access,operation,verify});}
-  finally{readCache.invalidate();}
+async function directRootChange(operation,verify,priority="normal"){
+  return writeScheduler.run(priority,async()=>{
+    readCache.invalidate();
+    try{const access=await directRootAccess();return await conditionalWrite({...access,operation,verify});}
+    finally{readCache.invalidate();}
+  });
 }
-const voteQueue=createVoteQueue(directRootChange);
-function loadStats(){return {...ioStats,sampledAt:Date.now(),cache:readCache.stats(),votes:voteQueue.stats(),memoryBytes:process.memoryUsage().rss,scope:"process_rest_payload_only",chatBudgetBytes,chatBudgetReached:chatBudgetReached()};}
-async function directReset(kind,id){
+const voteQueue=createVoteQueue(operation=>directRootChange(operation,undefined,"vote"),{maxPending:1800});
+function loadStats(){return {...ioStats,sampledAt:Date.now(),cache:readCache.stats(),votes:voteQueue.stats(),traffic:traffic.stats(),writesQueue:writeScheduler.stats(),memoryBytes:process.memoryUsage().rss,scope:"process_rest_payload_only",chatBudgetBytes,chatBudgetReached:chatBudgetReached()};}
+async function directReset(kind,id){return writeScheduler.run("admin",()=>runReset(kind,id));}
+async function runReset(kind,id){
   const {read,write}=await directRootAccess();
   readCache.invalidate();
   let outcome;try{outcome=await conditionalWrite({read,write,operation:state=>resetContest(state,kind,id,Date.now()),verify:state=>verifyReset(state,kind,id)});}finally{readCache.invalidate();}
@@ -169,7 +172,7 @@ async function ensureScheduledOpening(){
  if(Date.now()<nextOpeningCheck)return;
  openingJob=(async()=>{
   try{
-   const result=await directRootChange(root=>scheduledOpening(root,Date.now()));
+   const result=await directRootChange(root=>scheduledOpening(root,Date.now()),undefined,"admin");
    if(result.status===200||result.body?.error==="schedule_already_handled"){
     openingHandled=true;
     if(result.status===200)console.log("TEST_SCHEDULED_OPENING "+JSON.stringify(result.body));
@@ -212,7 +215,9 @@ const server=http.createServer(async(req,res)=>{
     try{user=await auth.verifyIdToken(bearer[1],true);}catch{return reply(res,401,{error:"invalid_token"});}
     const uid=user.uid;
     if(!/^[a-zA-Z0-9_-]{1,128}$/.test(uid)||["__proto__","constructor","prototype"].includes(uid))return reply(res,403,{error:"unsupported_identity"});
-    if(limited("user:"+uid,30))return reply(res,429,{error:"too_many_requests"});
+    const isRegie=uid==="fma5bvfcCRYoS1kBf0CUFdBVowJ3"&&user.firebase?.sign_in_provider==="google.com";
+    const lane=trafficLane(url.pathname,req.method,isRegie);
+    if(!traffic.allow(lane,uid))return reply(res,429,{error:lane==="chat"?"chat_busy":"too_many_requests"});
     await ensureScheduledOpening();
     if(url.pathname==="/feedback"){
       if(!["GET","POST"].includes(req.method))return reply(res,405,{error:"method_not_allowed"});
@@ -254,7 +259,7 @@ const server=http.createServer(async(req,res)=>{
       if(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
       if(limited("bulk-reminder:"+uid,5))return reply(res,429,{error:"too_many_requests"});
       const b=await body(req),id=randomUUID(),now=Date.now();
-      const result=await directRootChange(root=>remindNonVoters(root,{uid,admin:true,gameId:b.gameId,tour:b.tour,id,now}));
+      const result=await directRootChange(root=>remindNonVoters(root,{uid,admin:true,gameId:b.gameId,tour:b.tour,id,now}),undefined,"admin");
       if(result.status!==200)return reply(res,result.status,result.body);
       const {receipts,...summary}=result.body;
       const verified=verifyNonVoterReminders(await directRootRead(),receipts,b.gameId,b.tour);
@@ -266,7 +271,8 @@ const server=http.createServer(async(req,res)=>{
       const admin=url.pathname==="/admin/chat";
       if(admin&&(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com"))return reply(res,403,{error:"admin_required"});
       if(req.method==="GET"){
-        const view=chatView(await readCache.get({allowFetch:admin||!chatBudgetReached()}),{uid,admin,groupId:url.searchParams.get("groupId")});
+        const pressure=voteQueue.stats().pending>=64||writeScheduler.stats().pending.admin>0;
+        const view=chatView(await readCache.get({allowFetch:admin||(!chatBudgetReached()&&!pressure)}),{uid,admin,groupId:url.searchParams.get("groupId")});
         if(view.code)console.log("TEST_CHAT_READ "+JSON.stringify({status:403,error:view.code,admin}));
         return reply(res,view.code?403:200,view.code?{error:view.code}:chatDelta(view.result,{first:url.searchParams.get("first"),last:url.searchParams.get("last"),digest:url.searchParams.get("digest")}));
       }
@@ -274,8 +280,8 @@ const server=http.createServer(async(req,res)=>{
         if(limited("chat:"+uid,12))return reply(res,429,{error:"too_many_requests"});
         const b=await body(req),id=randomUUID(),now=Date.now();
         const action=admin?(b.action||"send"):["report","report_room"].includes(b.action)?b.action:"send";
-        if(!admin&&action==="send"&&chatBudgetReached())return reply(res,503,{error:"chat_budget_pause"});
-        const result=await directRootChange(root=>chatAction(root,{uid,admin,groupId:b.groupId,text:b.text,id,now,action,targetUid:admin?b.targetUid:undefined,messageId:b.messageId,gameId:b.gameId,tour:b.tour}));
+        if(!admin&&action==="send"&&(chatBudgetReached()||voteQueue.stats().pending>=64||writeScheduler.stats().pending.admin>0))return reply(res,503,{error:"chat_budget_pause"});
+        const result=await directRootChange(root=>chatAction(root,{uid,admin,groupId:b.groupId,text:b.text,id,now,action,targetUid:admin?b.targetUid:undefined,messageId:b.messageId,gameId:b.gameId,tour:b.tour}),undefined,admin?"admin":action==="send"?"chat":"normal");
         if(action==="clear_room_alerts"&&result.status===200){
           const fresh=await directRootRead();
           const reports=fresh?.events?.miss2027?.chatReports?.[result.body.roomId]||{};
@@ -322,12 +328,12 @@ const server=http.createServer(async(req,res)=>{
       if(req.method==="POST"&&url.pathname==="/admin/finale"){
         const b=await body(req);
         if(b.confirmed!==true)return reply(res,400,{error:"confirmation_required"});
-        const result=await directRootChange(root=>publishFinal(root,{gameId:b.gameId}));
+        const result=await directRootChange(root=>publishFinal(root,{gameId:b.gameId}),undefined,"admin");
         return reply(res,result.status,result.body);
       }
       if(req.method==="POST"&&url.pathname==="/admin/round"){
         const b=await body(req);
-        const result=await directRootChange(root=>advanceRound(root,{gameId:b.gameId,tour:b.tour,selection:b.selection}));
+        const result=await directRootChange(root=>advanceRound(root,{gameId:b.gameId,tour:b.tour,selection:b.selection}),undefined,"admin");
         return reply(res,result.status,result.body);
       }
       return reply(res,405,{error:"method_not_allowed"});
@@ -476,13 +482,13 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==="POST"&&url.pathname==="/groups/name"){
       const b=await body(req);
       if(!validString(b.name,1,80)||!normalizePseudo(b.name))return reply(res,400,{error:"invalid_fields"});
-      const state=(await directRootRead())?.events?.miss2027?.registration;
+      const state=(await readCache.get())?.events?.miss2027?.registration;
       return reply(res,200,{available:groupNameAvailable(state,b.name)});
     }
     if(req.method==="POST"&&url.pathname==="/groups/pseudo"){
       const b=await body(req);
       if(!validString(b.pseudo,1,24)||!normalizePseudo(b.pseudo))return reply(res,400,{error:"invalid_fields"});
-      const state=(await directRootRead())?.events?.miss2027?.registration;
+      const state=(await readCache.get())?.events?.miss2027?.registration;
       if(isExcluded(state,uid))return reply(res,403,{error:"player_removed"});
       return reply(res,200,{available:pseudoAvailable(state,b.pseudo,b.creating===true&&!membershipView(state,uid)?null:uid)});
     }
@@ -505,7 +511,7 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==="GET"&&url.pathname==="/groups/search"){
       const query=url.searchParams.get("q");
       if(!validString(query,1,80))return reply(res,400,{error:"invalid_query"});
-      const state=(await directRootRead())?.events?.miss2027?.registration;
+      const state=(await readCache.get())?.events?.miss2027?.registration;
       return reply(res,200,{groups:searchGroups(state,query).filter(g=>!membershipIds(state,uid).includes(g.id)).map(g=>({...g,memberCount:Object.keys(state.groups[g.id].members||{}).length,rejoinRequired:!!state.groups[g.id].removedMembers?.[uid],requestPending:!!state.groups[g.id].removedMembers?.[uid]?.requestedAt}))});
     }
     if(req.method==="POST"&&url.pathname==="/groups/create"){

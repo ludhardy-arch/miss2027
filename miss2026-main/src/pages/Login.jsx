@@ -210,7 +210,7 @@ export default function Login({ setUser }) {
       }catch(e){if(active)setLobbyError(e.message);}
       finally{busy=false;}
     }
-    void poll();const timer=setInterval(poll,15000);
+    void poll();const timer=setInterval(poll,30000+Math.floor(Math.random()*4000));
     window.addEventListener("online",poll);document.addEventListener("visibilitychange",poll);
     return()=>{active=false;clearInterval(timer);window.removeEventListener("online",poll);document.removeEventListener("visibilitychange",poll);};
   },[lobbyGroup?.id,firebaseIdentity,screen]);

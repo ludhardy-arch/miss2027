@@ -130,7 +130,7 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
 
   useEffect(() => {
     if (!groupRequest) return;
-    let active=true,busy=false;
+    let active=true,busy=false,timer=null,backoff=0;
     // Keep the last successful view during reconnects and while opening the bubble.
     async function poll(){
       if(!active||busy||document.visibilityState==="hidden")return;
@@ -139,13 +139,15 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
         const version=readVersion.current;
         const data=await groupRequest(undefined,chatCursor.current);
         if(!active||version!==readVersion.current)return;
-        applyChat(data);
-      }catch(e){if(active)setChatError(e.message);}
+        applyChat(data);backoff=0;
+      }catch(e){if(active){setChatError(e.message);backoff=Math.min(60000,backoff?backoff*2:15000);}}
       finally{busy=false;}
     }
-    void poll();const timer=setInterval(poll,open?8000:15000);
+    const base=open?8000:30000;
+    async function tick(){await poll();if(active)timer=setTimeout(tick,Math.max(base,backoff)+Math.random()*(open?500:4000));}
+    void tick();
     window.addEventListener("online",poll);document.addEventListener("visibilitychange",poll);
-    return()=>{active=false;clearInterval(timer);window.removeEventListener("online",poll);document.removeEventListener("visibilitychange",poll);};
+    return()=>{active=false;clearTimeout(timer);window.removeEventListener("online",poll);document.removeEventListener("visibilitychange",poll);};
   },[groupRequest,open,user.uid]);
   useEffect(()=>{if(open&&groupRequest&&marker.current!==null)markRead(messages);},[open]);
   // Scroll auto

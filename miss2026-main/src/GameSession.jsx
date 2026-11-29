@@ -27,7 +27,7 @@ async function request(path,body){
 export default function GameSession({user,setUser,waiting}){
  const national=useContext(AppContext),navigate=useNavigate();
  const [view,setView]=useState(null),[failure,setFailure]=useState("");
- const serial=useRef(0),alive=useRef(false),missing=useRef(0);
+ const serial=useRef(0),alive=useRef(false),missing=useRef(0),failed=useRef(false);
  const leave=(home=false)=>{try{sessionStorage.setItem(playerSessionKey("miss_manual_exit"),user.uid);}catch{}setUser(null);navigate("/login",{replace:true,state:home===true?{returnHome:true}:null});};
  async function refresh(){
    const seq=++serial.current;
@@ -39,9 +39,10 @@ export default function GameSession({user,setUser,waiting}){
      if(data.group.id!==user.groupId){setUser(old=>({...old,groupId:data.group.id,groupName:data.group.name}));return;}
      missing.current=0;
      if(data.gameId!==user.gameId){setView(null);setUser(old=>({...old,gameId:data.gameId}));return;}
-     setView(data);setFailure("");
+     setView(data);setFailure("");failed.current=false;
    }catch(e){
      if(!alive.current||seq!==serial.current)return;
+     failed.current=true;
      if(e.code==="lobby_required"){
        // The fresh authenticated server read confirms membership still exists,
        // but the player has no entry authorization for this game. No logout.
@@ -57,12 +58,14 @@ export default function GameSession({user,setUser,waiting}){
    }
  }
  useEffect(()=>{
-   alive.current=true;missing.current=0;setView(null);setFailure("");void refresh();
-   const timer=setInterval(()=>{if(document.visibilityState!=="hidden")void refresh();},20000);
+   alive.current=true;missing.current=0;failed.current=false;setView(null);setFailure("");
+   let active=true,timer;
+   async function tick(){if(document.visibilityState!=="hidden")await refresh();if(active)timer=setTimeout(tick,(failed.current?7000:60000)+Math.random()*4000);}
+   void tick();
    const visible=()=>{if(document.visibilityState==="visible")void refresh();};
    document.addEventListener("visibilitychange",visible);
    window.addEventListener("online",visible);
-   return()=>{alive.current=false;serial.current++;clearInterval(timer);document.removeEventListener("visibilitychange",visible);window.removeEventListener("online",visible);};
+   return()=>{alive.current=false;serial.current++;active=false;clearTimeout(timer);document.removeEventListener("visibilitychange",visible);window.removeEventListener("online",visible);};
  },[user.uid,user.groupId,user.gameId]);
  // Refresh immediately whenever the national controls accessible to players change.
  useEffect(()=>{if(alive.current&&view&&(national.tour!==view.tour||national.finaleStarted!==view.finaleStarted||national.votesOpen!==view.votesOpen||(national.connectionsLoaded&&national.connectionsOpen!==view.connectionsOpen)||(national.gameId&&national.gameId!=="loading"&&national.gameId!==view.gameId)))void refresh();},[national.tour,national.finaleStarted,national.votesOpen,national.gameId,national.connectionsLoaded,national.connectionsOpen]);

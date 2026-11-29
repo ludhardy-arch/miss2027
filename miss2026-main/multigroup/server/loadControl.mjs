@@ -58,3 +58,60 @@ export function createVoteQueue(change,{windowMs=100,maxBatch=64,maxPending=1200
   stats(){return {...counts,pending:queue.length,running};}
  };
 }
+
+// Separate minute quotas reserve capacity for authenticated control and ballots.
+export const TRAFFIC_LIMITS=Object.freeze({admin:2000,vote:6000,state:6000,chat:10000,registration:6000});
+const PER_USER={admin:300,vote:12,state:30,chat:45,registration:30};
+export function trafficLane(path,method,admin){
+ if(admin)return "admin";
+ if(path==="/game/vote"&&method==="POST")return "vote";
+ if(path==="/chat")return "chat";
+ if(path==="/game/state"||path==="/groups/me")return "state";
+ return "registration";
+}
+export function createTrafficLimiter({clock=Date.now,limits=TRAFFIC_LIMITS}={}){
+ let until=0,counts={},denied={},users=new Map();
+ return {
+  allow(lane,uid){
+   const now=clock();
+   if(now>=until){until=now+60000;counts={};denied={};users.clear();}
+   const key=lane+":"+uid,used=users.get(key)||0;
+   if(used>=PER_USER[lane]||(counts[lane]||0)>=limits[lane]||(!users.has(key)&&users.size>=40000&&lane!=="admin")){
+    denied[lane]=(denied[lane]||0)+1;return false;
+   }
+   users.set(key,used+1);counts[lane]=(counts[lane]||0)+1;return true;
+  },
+  stats(){return {limits:{...limits},accepted:{...counts},denied:{...denied}};}
+ };
+}
+// A running transaction is never interrupted; CAS still protects external writers.
+export function createWriteScheduler({clock=Date.now,waitMs=35000}={}){
+ const order=["admin","vote","normal","chat"],limits={admin:32,vote:32,normal:1000,chat:24};
+ const queues=Object.fromEntries(order.map(k=>[k,[]]));
+ let running=null;const dropped={admin:0,vote:0,normal:0,chat:0};
+ const busy=()=>({status:503,body:{error:"server_busy"}});
+ function drain(){
+  if(running)return;
+  for(const p of order){
+   while(queues[p].length){
+    const job=queues[p].shift();clearTimeout(job.timer);
+    if(clock()-job.at>=waitMs){dropped[p]++;job.resolve(busy());continue;}
+    running=p;
+    Promise.resolve().then(job.work).then(job.resolve,job.reject).finally(()=>{running=null;drain();});
+    return;
+   }
+  }
+ }
+ return {
+  run(priority,work){
+   const q=queues[priority];if(!q)throw Error("invalid_priority");
+   if(q.length>=limits[priority]){dropped[priority]++;return Promise.resolve(busy());}
+   return new Promise((resolve,reject)=>{
+    const job={work,resolve,reject,at:clock()};
+    job.timer=setTimeout(()=>{const i=q.indexOf(job);if(i>=0){q.splice(i,1);dropped[priority]++;resolve(busy());}},waitMs);
+    q.push(job);drain();
+   });
+  },
+  stats(){return {running,pending:Object.fromEntries(order.map(k=>[k,queues[k].length])),dropped:{...dropped}};}
+ };
+}

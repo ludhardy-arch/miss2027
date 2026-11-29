@@ -17,6 +17,6 @@ export default function FinalResultsFlow({uid,gameId,final,group,finals,onLeave,
  const chosen=rows.find(f=>f.group.id===screen.id);
  const home=allShowsViewed(groups,seen)?onHome:null;
  if(screen.mode==="national")return <FinalShow key="national" frozenRanking={[]} national={final} groupName="Classement national" initialScene="results" nationalOnly onReturn={menu} onHome={home}/>;
- if(chosen&&(screen.mode==="show"||screen.mode==="ranking"))return <FinalShow key={screen.mode+":"+chosen.group.id} frozenRanking={chosen.local} national={chosen} groupName={chosen.group.name} initialScene={screen.mode==="show"?"intro":"results"} onShowComplete={screen.mode==="show"?complete:null} onReturn={menu} onHome={home}/>;
+ if(chosen&&(screen.mode==="show"||screen.mode==="ranking"))return <FinalShow key={screen.mode+":"+chosen.group.id} frozenRanking={chosen.local} national={chosen} groupName={chosen.group.type==="public"?chosen.group.name:"Groupe "+chosen.group.name} initialScene={screen.mode==="show"?"intro":"results"} onShowComplete={screen.mode==="show"?complete:null} onReturn={menu} onHome={home}/>;
  return <GroupShowMenu groups={groups} seen={seen} onSelect={(id,mode)=>{if(mode==="ranking"&&!seen[id])return;setScreen({id,mode});}} onNational={()=>setScreen({mode:"national"})} onLeave={onLeave} onHome={onHome}/>;
 }

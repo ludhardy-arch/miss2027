@@ -56,6 +56,7 @@ export default function Login({ setUser }) {
   const [joinedGroup, setJoinedGroup] = useState(null);
   const [lobbyGroups,setLobbyGroups]=useState([]),[multiReady,setMultiReady]=useState(false),[groupsLocked,setGroupsLocked]=useState(false),[additionalFlow,setAdditionalFlow]=useState(false);
   const knownPseudo=lobbyGroups[0]?.pseudo||"";
+  const [renameDraft,setRenameDraft]=useState(""),[renameFrom,setRenameFrom]=useState(""),[renameNotice,setRenameNotice]=useState("");
   const [inviteIdentityReady,setInviteIdentityReady]=useState(false);
   const [recoveryInput,setRecoveryInput]=useState("");
   const [recoveryPseudo,setRecoveryPseudo]=useState("");
@@ -86,7 +87,7 @@ export default function Login({ setUser }) {
   useEffect(()=>{if(screen==="invite"&&inviteForm){inviteStepHeading.current?.focus({preventScroll:true});window.scrollTo(0,0);}},[screen,inviteForm]);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const activePseudo=screen==="create-group"?creatorPseudo:["public","invite","join-group"].includes(screen)?pseudo:"";
+  const activePseudo=screen==="rename-pseudo"?renameDraft:screen==="create-group"?creatorPseudo:["public","invite","join-group"].includes(screen)?pseudo:"";
   const pseudoKey=activePseudo.trim()?JSON.stringify([firebaseIdentity,gameId,activePseudo.trim(),screen==="create-group"]):"";
   const [pseudoCheck,setPseudoCheck]=useState({key:"",status:""});
   const [pseudoRetry,setPseudoRetry]=useState(0);
@@ -243,6 +244,24 @@ export default function Login({ setUser }) {
       window.location.reload();
     }catch(e){setError(e.message);}finally{setPending(false);}
   }
+  function startRename(){
+    if(!knownPseudo||groupsLocked||pending)return;
+    setRenameFrom(knownPseudo);setRenameDraft(knownPseudo);setRenameNotice("");setError("");setEntryMode("rename-pseudo");window.scrollTo(0,0);
+  }
+  async function saveRename(event){
+    event.preventDefault();
+    if(pending||!firebaseIdentity||!pseudoReady||!renameDraft.trim()||renameDraft.trim()===renameFrom)return;
+    setPending(true);setError("");
+    try{
+      const result=await groupRequest("/groups/pseudo/rename",{pseudo:renameDraft.trim(),expectedPseudo:renameFrom});
+      if(result.accepted!==true||result.pseudo!==renameDraft.trim())throw Error("Modification non confirmée. Actualise ton compte.");
+      setRenameNotice("Ton pseudo a bien été modifié.");
+      const fresh=await groupRequest("/groups/me");
+      if(fresh.group?.pseudo!==result.pseudo)throw Error("Pseudo enregistré. Actualise ton compte pour le retrouver.");
+      showLobby(fresh);
+    }catch(e){setError(({pseudo_locked:"Le concours a commencé : le pseudo ne peut plus être modifié.",pseudo_changed:"Ton pseudo a déjà changé. Retourne à ton compte et réessaie.",pseudo_reserved:"Ce pseudo est réservé à la régie."})[e.code]||e.message);}
+    finally{setPending(false);}
+  }
   async function recoverGroup(){
     if(pending)return;
     setPending(true);setError("");
@@ -313,6 +332,7 @@ export default function Login({ setUser }) {
     setError("");setShowRules(false);
     if(screen==="invite"&&inviteForm&&!rejoinSent){setInviteForm(false);window.scrollTo(0,0);return;}
     if(screen==="join-group"&&!rejoinSent){setGroupPassword("");setSelectedGroup(null);setEntryMode("join");}
+    else if(screen==="rename-pseudo"){setRenameDraft("");setRenameNotice("");setEntryMode("joined-group");}
     else if(screen==="recover-account"){setRecoveryInput("");openEntry("join");}
     else if(screen==="create-group"&&!additionalFlow){setCreatorPassword("");openEntry("manage");}
     else{setRejoinSent(false);setShowInvitation(false);backToHome();}
@@ -323,6 +343,7 @@ export default function Login({ setUser }) {
     screen==="join-group"&&!rejoinSent?"Retour aux résultats":
     screen==="recover-account"?"Retour à la recherche":
     screen==="create-group"&&!additionalFlow?"Retour à la gestion":
+    screen==="rename-pseudo"?"Retour à mon compte":
     screen==="joined-group"?"Retour au menu":
     additionalFlow||invitation&&knownPseudo||["creator-confirm","creator-dashboard"].includes(screen)?"Retour à mes groupes":"Retour au menu";
   // Reuse the player's current membership, including when arriving from home.
@@ -700,7 +721,17 @@ export default function Login({ setUser }) {
           <button type="submit" className="group-entry-green" style={greenButton} disabled={rejoinSent||pending||(!additionalFlow&&!pseudoReady)||groupPassword.length<6}>{pending?"Inscription en cours…":selectedGroup.rejoinRequired?"Envoyer une demande au créateur":"Intégrer le groupe"}</button>
           {rejoinSent&&<p role="status" style={{color:"#8fffc1"}}>Demande envoyée au créateur du groupe. Tu conserves tes autres groupes.</p>}
         </form>}
+        {screen==="rename-pseudo"&&knownPseudo&&<form onSubmit={saveRename} style={{display:"grid",gap:12}}>
+          <h2 style={{margin:0,color:"#ffe5ad",fontSize:21}}>Modifier mon pseudo</h2>
+          {notice("Pseudo actuel : "+renameFrom)}
+          <label style={{display:"grid",gap:6,textAlign:"left",color:"#e0e8ff"}}>Nouveau pseudo<input aria-label="Nouveau pseudo" autoComplete="nickname" autoCorrect="off" maxLength={24} value={renameDraft} disabled={pending} onChange={e=>{setRenameDraft(e.target.value);setError("");}} style={inputStyle}/></label>
+          {renameDraft.trim()!==renameFrom&&pseudoFeedback()}
+          {notice("Ton nouveau pseudo sera utilisé dans tous tes groupes. Pour te reconnecter, utilise ce nouveau pseudo et le même mot de passe de groupe.")}
+          <button type="submit" className="group-entry-green" style={greenButton} disabled={pending||!pseudoReady||!renameDraft.trim()||renameDraft.trim()===renameFrom}>{pending?"Modification…":"Enregistrer mon nouveau pseudo"}</button>
+        </form>}
         {screen === "joined-group" && joinedGroup && <>
+          {!groupsLocked&&<button type="button" className="group-entry-blue" style={entryButton} onClick={startRename} disabled={pending||!!lobbyError}>✎ Modifier mon pseudo</button>}
+          {renameNotice&&<p role="status" style={{color:"#8fffc1",margin:0}}>{renameNotice}</p>}
           <WaitingGroups groups={lobbyGroups.length?lobbyGroups:[{...joinedGroup,members:lobbyMembers}]} buttonStyle={entryButton} onJoin={multiReady?()=>startAdditional("join"):undefined} onCreate={multiReady?()=>startAdditional("create-group"):undefined} onManage={manageSelected} pending={pending||!!lobbyError} locked={groupsLocked}/>
           <div className="waiting-group-access">{accessControl(false,enterContest,!!lobbyError,joinedGroup.entered===true)}</div>
         </>}

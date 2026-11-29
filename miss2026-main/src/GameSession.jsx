@@ -36,7 +36,7 @@ export default function GameSession({user,setUser,waiting}){
      if(!alive.current||seq!==serial.current)return;
      if(contestAccessClosed(data)){setView(null);setUser(null);navigate("/login",{replace:true});return;}
      if(!data.group?.id){setFailure("Vérification de ton inscription en cours…");return;}
-     if(data.group.id!==user.groupId){setUser(old=>({...old,groupId:data.group.id,groupName:data.group.name}));return;}
+     if(data.group.id!==user.groupId||data.group.pseudo!==user.pseudo){setUser(old=>({...old,groupId:data.group.id,groupName:data.group.name,pseudo:data.group.pseudo}));return;}
      missing.current=0;
      if(data.gameId!==user.gameId){setView(null);setUser(old=>({...old,gameId:data.gameId}));return;}
      setView(data);setFailure("");failed.current=false;

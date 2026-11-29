@@ -13,6 +13,7 @@ import {feedbackKey,validFeedbackKey,feedbackPlayer,feedbackEntry,readFeedback,f
 import {createReadCache,createVoteQueue,createTrafficLimiter,createWriteScheduler,trafficLane} from "./loadControl.mjs";
 import {chatDelta} from "./chatDelta.mjs";
 import {authenticateGroupMember} from "./recovery.mjs";
+import {renamePseudo} from "./renamePseudo.mjs";
 import {invitationKey,sealInvitation,openInvitation} from "./invitationCard.mjs";
 import {previewToken,previewDetails,previewPage} from "./richInvitation.mjs";
 import {enterGame,gameView,castVote,adminGameView,advanceRound,publishFinal,setVoteOpening,setConnectionOpening,protectedControlChange,scheduledOpening} from "./game.mjs";
@@ -495,6 +496,14 @@ const server=http.createServer(async(req,res)=>{
       const state=(await readCache.get())?.events?.miss2027?.registration;
       if(isExcluded(state,uid))return reply(res,403,{error:"player_removed"});
       return reply(res,200,{available:pseudoAvailable(state,b.pseudo,b.creating===true&&!membershipView(state,uid)?null:uid)});
+    }
+    if(req.method==="POST"&&url.pathname==="/groups/pseudo/rename"){
+      if(isRegie)return reply(res,403,{error:"admin_cannot_register"});
+      if(limited("rename:"+uid,5))return reply(res,429,{error:"too_many_requests"});
+      const b=await body(req);
+      if(!validString(b.pseudo,1,24)||!validString(b.expectedPseudo,1,24))return reply(res,400,{error:"invalid_fields"});
+      const result=await directRootChange(root=>renamePseudo(root,{uid,pseudo:b.pseudo,expectedPseudo:b.expectedPseudo}));
+      return reply(res,result.status,result.body);
     }
     if(req.method==="GET"&&url.pathname==="/groups/me"){
       const root=await readCache.get(),event=root?.events?.miss2027||{};

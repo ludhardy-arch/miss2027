@@ -23,6 +23,9 @@ export function searchGroups(state, query) {
 const fail=code=>({code});
 export const PRIVATE_CAPACITY=30;
 export const MAX_GROUPS=3;
+// Count distinct registered UIDs, not memberships or concurrent sessions.
+export const MAX_PLAYERS=1000;
+const atCapacity=(state,uid)=>!membershipIds(state,uid).length&&Object.keys(state?.membership||{}).length>=MAX_PLAYERS;
 // Legacy single-group records stay strings. Multiple memberships are ordered arrays.
 export function membershipIds(state,uid){
  const raw=state?.membership?.[uid];
@@ -70,6 +73,7 @@ export function createGroup(state,{uid,id,name,pseudo,secret,now,inviteCard,addi
   const s=state||{};
   if(isExcluded(s,uid))return fail("player_removed");
   const conflict=additionalCheck(s,uid,additional);if(conflict)return conflict;
+  if(atCapacity(s,uid))return fail("contest_full");
   pseudo=membershipView(s,uid)?.pseudo||pseudo;
   if(s.groups?.[id])return fail("conflict");
   if(!normalizePseudo(name)||typeof name!=="string"||name.length>80)return fail("invalid_fields");
@@ -85,6 +89,7 @@ export function joinGroup(state,{uid,id,pseudo,verifiedSecret,now,additional=fal
   const existing=membershipView(s,uid,id);
   if(existing)return {state:s,result:{id,name:g.name,group:existing,alreadyRegistered:true}};
   const conflict=additionalCheck(s,uid,additional);if(conflict)return conflict;
+  if(atCapacity(s,uid))return fail("contest_full");
   pseudo=membershipView(s,uid)?.pseudo||pseudo;
   if(!g||g.type==="public")return fail("unavailable");
   if(g.secret!==verifiedSecret)return fail("invalid_password");
@@ -120,6 +125,7 @@ export function registerPublic(root,{uid,pseudo,now}){
   const existing=membershipView(s,uid);
   if(existing)return {state:root,result:{group:existing,alreadyRegistered:true}};
   if(s.membership?.[uid])return fail("conflict");
+  if(atCapacity(s,uid))return fail("contest_full");
   const invalid=checkPseudo(s,pseudo,uid);if(invalid)return invalid;
   const groups=s.groups||{};
   const publicRooms=Object.entries(groups).filter(([,g])=>g.type==="public").sort((a,b)=>a[1].number-b[1].number);

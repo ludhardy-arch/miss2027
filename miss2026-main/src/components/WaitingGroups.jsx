@@ -16,9 +16,9 @@ export default function WaitingGroups({groups=[],buttonStyle,onJoin,onCreate,onM
   </article>)}
   {count>0&&<p className="waiting-group-count">Tu appartiens à {count} groupe{count>1?"s":""} sur {LIMIT}</p>}
   {count>0&&count<LIMIT&&<>
-    <button type="button" className="group-entry-blue waiting-group-action" style={buttonStyle} onClick={onJoin} disabled={pending||locked||!onJoin}><PeopleIcon/><span>Intégrer un nouveau groupe</span></button>
-    <button type="button" className="group-entry-blue waiting-group-action" style={buttonStyle} onClick={onCreate} disabled={pending||locked||!onCreate}><PlusIcon/><span>Créer un groupe supplémentaire</span></button>
-    {locked&&<p role="status" style={{color:"#ffe1a0",fontSize:13,textAlign:"center",margin:0}}>Le concours a commencé : les inscriptions aux groupes sont verrouillées.</p>}
+    <button type="button" className="group-entry-blue waiting-group-action waiting-group-add waiting-group-join" style={buttonStyle} onClick={onJoin} disabled={pending||locked||!onJoin}><PeopleIcon/><span>Intégrer un nouveau groupe</span></button>
+    <button type="button" className="group-entry-blue waiting-group-action waiting-group-add waiting-group-create" style={buttonStyle} onClick={onCreate} disabled={pending||locked||!onCreate}><PlusIcon/><span>Créer un groupe supplémentaire</span></button>
+    {locked&&<p role="status" style={{color:"#ffe1a0",background:"#281c42",border:"1px solid #c7a6ef",borderRadius:12,padding:"12px",fontSize:14,lineHeight:1.45,textAlign:"center",margin:0}}>🔒 Inscriptions aux groupes fermées : le concours a commencé ou les votes ont déjà été ouverts.</p>}
     {!locked&&(!onJoin||!onCreate)&&<p role="status" style={{color:"#b6c8e9",fontSize:12,textAlign:"center",margin:0}}>Groupes supplémentaires : en préparation sur le site test.</p>}
   </>}
  </>;

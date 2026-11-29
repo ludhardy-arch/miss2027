@@ -574,6 +574,11 @@ export default function Login({ setUser }) {
           }
           .tv-login-shell .group-entry-panel button.waiting-group-action {background:linear-gradient(110deg,#14366b,#204783)!important;border:1px solid #649ad5!important;box-shadow:0 0 6px rgba(39,131,255,.18)!important;opacity:1!important;color:#fff!important;}
           .tv-login-shell .group-entry-panel button.waiting-group-action:disabled {opacity:.62!important;}
+           .tv-login-shell.tv-show-v3 .group-entry-panel button.waiting-group-add {width:100%!important;max-width:100%;min-width:0;box-sizing:border-box;margin:0!important;color:#fff!important;border:2px solid #e0b3ff!important;border-radius:15px!important;box-shadow:0 0 12px rgba(178,93,255,.55)!important;opacity:1!important;}
+           .tv-login-shell.tv-show-v3 .group-entry-panel button.waiting-group-join {background:linear-gradient(120deg,#6b25b7,#983dd4)!important;}
+           .tv-login-shell.tv-show-v3 .group-entry-panel button.waiting-group-create {background:linear-gradient(120deg,#9b246e,#b94297)!important;border-color:#ffc0e6!important;box-shadow:0 0 12px rgba(235,88,185,.42)!important;}
+           .tv-login-shell.tv-show-v3 .group-entry-panel button.waiting-group-add:disabled {opacity:1!important;color:#f0e3fc!important;background:#49335e!important;border-color:#a78bc2!important;box-shadow:none!important;cursor:not-allowed;}
+           .waiting-group-add svg {flex-shrink:0;}
           .tv-login-shell .group-entry-panel button.group-entry-green {
             background:linear-gradient(135deg,#008743,#00c96b,#00a854)!important;
             color:#fff!important;border:2px solid #46ff9b!important;

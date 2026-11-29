@@ -687,7 +687,7 @@ export default function Login({ setUser }) {
       {screen==="joined-group"&&joinedGroup&&<button type="button" className="waiting-return" disabled={pending} onClick={backToHome}>Retour à l’accueil</button>}
       <footer style={{ textAlign: "center", margin: "38px auto 0", padding: "12px 0 20px" }}>
         {window.location.origin===TEST_ORIGIN&&<div style={{display:"grid",justifyItems:"center",gap:9,marginBottom:14}}>
-          {simulatedPlayerApp&&<p role="status" style={{color:"#ffd49c",fontSize:13,margin:0}}>Session de joueur simulé · indépendante</p>}
+          {simulatedPlayerApp&&<p role="status" style={{color:"#ffd49c",fontSize:13,margin:0}}>Session de joueur simulé · {firebaseIdentity?("Identité "+firebaseIdentity.slice(0,8)):"Authentification en cours…"}</p>}
           <button type="button" onClick={openTestPlayer} disabled={pending} style={{background:"rgba(255,255,255,.06)",border:"1px dashed #9ba8c8",borderRadius:10,color:"#dce6ff",fontSize:13,padding:"9px 14px"}}>＋ Simuler un nouveau joueur</button>
           <p style={{color:"#9ba8c8",fontSize:12,margin:0}}>Ouvre un autre onglet sans modifier ton joueur actuel.</p>
           {simulatedPlayerApp&&<a href={TEST_ORIGIN+"/#/login"} style={{color:"#c6d3ee",fontSize:12}}>Revenir à ma session normale</a>}

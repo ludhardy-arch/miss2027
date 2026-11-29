@@ -158,3 +158,15 @@ test("connection closure preserves ballots and memberships; reset clears entry o
  assert.equal(gameView(JSON.parse(JSON.stringify(opened)),"u1").result.gameId,"g2");
  assert.equal(gameView(opened,"u2").code,"lobby_required");
 });
+
+test("votes require open game; closing the game closes votes atomically without deleting ballots",()=>{
+ let r=fixture();r.rooms.miss2027.connectionsOpen=false;r.rooms.miss2027.votesOpen=false;
+ assert.equal(setVoteOpening(r,{gameId:"g1",open:true}).code,"game_closed");
+ r=setConnectionOpening(r,{gameId:"g1",open:true}).state;
+ r=enter(r,"u1");r=setVoteOpening(r,{gameId:"g1",open:true}).state;r=castVote(r,ballot).state;
+ const event=r.events;r=setConnectionOpening(r,{gameId:"g1",open:false}).state;
+ assert.equal(r.rooms.miss2027.votesOpen,false);assert.equal(r.rooms.miss2027.registrationLocked,true);assert.equal(r.events,event);
+ assert.equal(castVote(r,ballot).code,"votes_closed");
+ r=setConnectionOpening(r,{gameId:"g1",open:true}).state;assert.equal(r.rooms.miss2027.votesOpen,false);
+ assert.deepEqual(gameView(r,"u1").result.ownVote.tour1,ballot.selection);
+});

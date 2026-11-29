@@ -51,7 +51,7 @@ export function gameView(root,uid){
      vote.forEach((id,index)=>{if(ids.includes(id))counts[id]=(counts[id]||0)+(tour===3?5-index:1);});
    }
  }
- return {result:{group,groups,finals,gameId:String(room.gameId),tour,connectionsOpen:room.connectionsOpen===true,votesOpen:room.votesOpen===true&&room.finaleStarted!==true,finaleStarted:room.finaleStarted===true,adminSelections:official,ownVote,final,trend:{counts,validated,total:Object.keys(members).length}}};
+ return {result:{group,groups,finals,gameId:String(room.gameId),tour,connectionsOpen:room.connectionsOpen===true,votesOpen:room.connectionsOpen===true&&room.votesOpen===true&&room.finaleStarted!==true,finaleStarted:room.finaleStarted===true,adminSelections:official,ownVote,final,trend:{counts,validated,total:Object.keys(members).length}}};
 }
 export function castVote(root,{uid,gameId,tour,selection,favorite,now}){
  const {room,event,group,entered}=context(root,uid);
@@ -59,7 +59,7 @@ export function castVote(root,{uid,gameId,tour,selection,favorite,now}){
  if(!group||!entered)return fail("not_registered");
  if(!room?.gameId||String(room.gameId)!==gameId)return fail("game_changed");
  if(![1,2,3].includes(tour)||Number(room.tour||1)!==tour)return fail("round_changed");
- if(room.votesOpen!==true||room.finaleStarted===true)return fail("votes_closed");
+ if(room.connectionsOpen!==true||room.votesOpen!==true||room.finaleStarted===true)return fail("votes_closed");
  const allowed=tour===1?ids:list(room.adminSelections?.["tour"+(tour-1)]);
  const needed=tour===1?12:5;
  if(!Array.isArray(selection)||selection.length!==needed||new Set(selection).size!==needed||selection.some(id=>!Number.isInteger(id)||!ids.includes(id)||!allowed.includes(id)))return fail("invalid_vote");
@@ -130,6 +130,7 @@ export function setVoteOpening(root,{gameId,open}){
  if(!room?.gameId||String(room.gameId)!==gameId)return fail("game_changed");
  if(typeof open!=="boolean")return fail("invalid_action");
  if(room.finaleStarted===true)return fail("game_finished");
+ if(open&&room.connectionsOpen!==true)return fail("game_closed");
  return {state:{...root,rooms:{...root.rooms,miss2027:{...room,votesOpen:open,registrationLocked:room.registrationLocked===true||open}}},result:{votesOpen:open}};
 }
 
@@ -139,7 +140,7 @@ export function setConnectionOpening(root,{gameId,open,now=0}){
  if(!room?.gameId||String(room.gameId)!==gameId)return fail("game_changed");
  if(typeof open!=="boolean")return fail("invalid_action");
  if(open&&room.finaleStarted===true)return fail("game_finished");
- return {state:{...root,rooms:{...root.rooms,miss2027:{...room,connectionsOpen:open,...(now>=REGISTRATION_OPEN_AT?{scheduledOpeningHandled:true}:{}),...(open?{demoEnabled:false}:{})}}},result:{connectionsOpen:open}};
+ return {state:{...root,rooms:{...root.rooms,miss2027:{...room,connectionsOpen:open,...(!open?{votesOpen:false}:{}),...(now>=REGISTRATION_OPEN_AT?{scheduledOpeningHandled:true}:{}),...(open?{demoEnabled:false}:{})}}},result:{connectionsOpen:open}};
 }
 // A control switch is not a reset. The entire event must survive unchanged.
 export function protectedControlChange(root,operation){

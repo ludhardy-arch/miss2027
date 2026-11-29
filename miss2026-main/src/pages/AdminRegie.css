@@ -43,3 +43,5 @@
 .tv-admin-page .regie-danger>summary{color:#fff0f1;background:linear-gradient(110deg,#a21130,#690c24);text-shadow:0 1px 2px #360008}
 .tv-admin-page .regie-danger[open]>summary{border-bottom:1px solid #ff6379}
 .tv-admin-page .regie-danger>div{padding:0 14px 14px}
+
+.tv-admin-page .regie-switch.regie-votes-locked:disabled{background:#30384b!important;border-color:#77839b!important;box-shadow:none!important;opacity:1!important;cursor:not-allowed}.tv-admin-page .regie-switch.regie-votes-locked strong{color:#c2cada}.regie-votes-locked small{font-size:12px;color:#e2e7f0;text-align:center;line-height:1.25;letter-spacing:0}

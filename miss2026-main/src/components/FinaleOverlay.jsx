@@ -191,7 +191,7 @@ export default function FinalShow({ players, adminSelections, isAdmin, frozenRan
               <div className="finalshow-medallion finalshow-medallion-winner" aria-hidden="true"><img src="/images/couronne-prestige.svg" alt="" /></div>
               <h1 className="finalshow-winner">{winners.map(p=>p.pseudo).join(" · ")}</h1>
               <div className="finalshow-points">{winner.points} points</div>
-              <p style={{ color: "#edd6ad", fontSize: 13, marginTop: 25 }}>{winners.length>1?"Félicitations aux champions !":"Félicitations à notre champion !"}</p>
+              <p style={{ color: "#edd6ad", fontSize: 13, marginTop: 25 }}>{winners.length>1?"Bravo à nos vainqueurs !":"Bravo à notre vainqueur !"}</p>
             </div>
           )}
 

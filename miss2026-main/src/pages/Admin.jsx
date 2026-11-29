@@ -3,16 +3,19 @@
 import React, { useContext, useState, useEffect } from "react";
 import { AppContext } from "../context/AppContext";
 import { calculatePoints } from "../services/points";
-import AdminLiveChat from "../components/AdminLiveChat";
 import "./AdminRegie.css";
-import FinaleOverlay from "../components/FinaleOverlay";
 
 import { CANDIDATES } from "../data/candidates";
-import { auth } from "../firebase";
+import { auth,adminSession } from "../firebase";
+import ChatBubble from "../components/ChatBubble";
+import ConsumptionPanel from "../components/ConsumptionPanel";
+import PublicInvitation from "../components/PublicInvitation";
+import AdminFeedback from "../components/AdminFeedback";
+import {getReadMarker,saveReadMarker,newest,countUnread,emptyMarker} from "../chatUnread.mjs";
 import { signOut } from "firebase/auth";
 import { useNavigate } from "react-router-dom";
 import { database } from "../firebase";
-import { ref, push, set, get } from "firebase/database";
+import { ref, get } from "firebase/database";
 
 const votePulseKeyframes = `
 @keyframes votePulse {
@@ -30,9 +33,9 @@ export default function Admin({ user, setUser }) {
     setLoggingOut(true);
     try {
       await signOut(auth);
-      sessionStorage.removeItem("miss_user");
+      // Dedicated admin auth: no player session storage mutation.
       setUser(null);
-      navigate("/login", { replace: true });
+      navigate("/admin", { replace: true });
     } catch (error) {
       alert("Déconnexion impossible : " + (error?.message || "erreur inconnue"));
       setLoggingOut(false);
@@ -50,27 +53,163 @@ export default function Admin({ user, setUser }) {
     demoEnabled,
     demoLoaded,
     updateDemoEnabled,
-    updateVotesOpen,
     tour,
-    updateTour,
     adminSelections,
-    updateAdminSelections,
-    resetGame,
-    players,
+    gameId,
     finaleStarted,
-    updateFinaleStarted,
   } = useContext(AppContext);
 
+  const [controlBusy,setControlBusy]=useState(false);
+  const [nationalView,setNationalView]=useState(null);
+  const [nationalError,setNationalError]=useState("");
+  const players=nationalView?.players||{};
+  const [chatGroup,setChatGroup]=useState("");
+  const [chatExpanded,setChatExpanded]=useState(false);
+  const groups=Array.isArray(nationalView?.groups)?nationalView.groups:[...new Map(Object.values(players).map(p=>[p.groupId,p.groupName])).entries()].map(([id,name])=>({id,name,memberCount:Object.values(players).filter(p=>p.groupId===id).length}));
+  const chatRooms=groups.map(g=>[g.id,g.name]);
+  const [readMarkers,setReadMarkers]=useState({});
+  const chatSummary=nationalView?.chatSummary||{};
+  const [alertDirectory,setAlertDirectory]=useState(null);
+  const [alertError,setAlertError]=useState("");
+  const alertRooms=alertDirectory||groups.filter(g=>(chatSummary[g.id]?.alerts||0)>0).map(g=>({...g,count:chatSummary[g.id].alerts}));
+  const alertCount=id=>alertRooms.find(g=>g.id===id)?.count||0;
+  const alertSequence=React.useRef(0);
+  async function loadAlerts(){
+    const seq=++alertSequence.current;
+    try{const data=await adminRequest("/admin/chat/alerts");if(!Array.isArray(data.rooms))throw Error("Réponse des alertes invalide.");if(seq===alertSequence.current){setAlertDirectory(data.rooms);setAlertError("");}}
+    catch(e){if(seq===alertSequence.current)setAlertError(e.message);}
+  }
+  useEffect(()=>{
+    let active=true,busy=false;
+    const poll=async()=>{if(!active||busy||document.visibilityState==="hidden")return;busy=true;try{await loadAlerts();}finally{busy=false;}};
+    void poll();const timer=setInterval(poll,10000);
+    window.addEventListener("online",poll);document.addEventListener("visibilitychange",poll);
+    return()=>{active=false;alertSequence.current++;clearInterval(timer);window.removeEventListener("online",poll);document.removeEventListener("visibilitychange",poll);};
+  },[user.uid]);
+  function openAlertRoom(id){setChatExpanded(true);setChatGroup(id);requestAnimationFrame(()=>document.getElementById("regie-room-chat")?.scrollIntoView({behavior:"smooth",block:"start"}));}
+  const unreadFor=id=>{const rows=chatSummary[id]?.messages||[],mark=readMarkers[id]||getReadMarker(user.uid,id);return mark?countUnread(rows,mark,user.uid):0;};
+  useEffect(()=>{for(const [id,data] of Object.entries(chatSummary)){if(!getReadMarker(user.uid,id))saveReadMarker(user.uid,id,newest(data.messages,emptyMarker));}},[nationalView,user.uid]);
+  const chatRead=React.useCallback(mark=>{setReadMarkers(old=>({...old,[chatGroup]:mark}));},[chatGroup]);
+  const refreshReports=React.useCallback(rooms=>{if(Array.isArray(rooms)){alertSequence.current++;setAlertDirectory(rooms);setAlertError("");}void loadAlerts();},[user.uid]);
+  const chatRequest=React.useCallback((body,cursor)=>body===undefined?adminRequest("/admin/chat?"+new URLSearchParams({groupId:chatGroup,...(cursor||{})})):adminRequest("/admin/chat",{...body,groupId:chatGroup}),[chatGroup,user.uid]);
+  async function moderate(player,action){
+    if(!window.confirm((action==="warn"?"Avertir ":action==="block"?"Bloquer ":"Débloquer ")+player.pseudo+" ?"))return;
+    try{await adminRequest("/admin/chat",{groupId:player.groupId,targetUid:player.uid,action});setNationalView(await adminRequest("/admin/game"));}catch(e){reportActionError(e);}
+  }
+  async function confirmDeleteGroup(){
+    if(deleteBusy||!deleteTarget||deleteWord!=="SUPPRIMER"||votesOpen||finaleStarted||tour!==1||gameId==="loading")return;
+    const target=deleteTarget;
+    if(!window.confirm("Dernière confirmation : supprimer définitivement le groupe "+target.name+" et son chat ? Les autres groupes seront conservés."))return;
+    setDeleteBusy(true);setDeleteFeedback("");
+    try{
+      const result=await adminRequest("/admin/group/delete",{groupId:target.id,gameId:String(gameId),confirmation:deleteWord,confirmed:true});
+      if(result.accepted!==true||result.verified!==true||result.groupId!==target.id)throw Error("Suppression non confirmée.");
+      setDeleteTarget(null);setDeleteWord("");setExpandedGroup(null);setChatGroup(old=>old===target.id?"":old);
+      setDeleteFeedback("Groupe "+target.name+" supprimé. "+result.retained+" joueur(s) conservé(s) dans leurs autres groupes ; "+result.unregistered+" inscription(s) libérée(s).");
+      setNationalView(await adminRequest("/admin/game"));
+    }catch(e){reportActionError(e);}finally{setDeleteBusy(false);}
+  }
+  async function removeMember(player){
+    if(removing||finaleStarted||!gameId||gameId==="loading")return;
+    const owner=groups.find(g=>g.id===player.groupId)?.ownerPseudo===player.pseudo;
+    if(!window.confirm("Retirer "+player.pseudo+" uniquement du groupe "+player.groupName+" ? Ses autres groupes et ses votes seront conservés."+ (owner?" Si d’autres membres restent, le plus ancien devient créateur.":"")))return;
+    setRemoving(player.uid);
+    try{
+      const result=await adminRequest("/admin/player/remove",{targetUid:player.uid,groupId:player.groupId,gameId:String(gameId),confirmed:true});
+      if(result.accepted!==true||result.removedUid!==player.uid)throw Error("Retrait non confirmé.");
+      setNationalView(await adminRequest("/admin/game"));
+    }catch(e){reportActionError(e);}finally{setRemoving(null);}
+  }
+  async function restoreMember(player){
+    if(removing||finaleStarted||!gameId||gameId==="loading")return;
+    if(!window.confirm("Autoriser "+player.pseudo+" à se réinscrire ? Son pseudo sera libéré. Ses anciens groupes et votes ne seront pas restaurés."))return;
+    setRemoving(player.uid);
+    try{
+      const result=await adminRequest("/admin/player/restore",{targetUid:player.uid,gameId:String(gameId),confirmed:true});
+      if(result.accepted!==true||result.restoredUid!==player.uid)throw Error("Réautorisation non confirmée.");
+      setNationalView(await adminRequest("/admin/game"));
+    }catch(e){reportActionError(e);}finally{setRemoving(null);}
+  }
+  async function remindAllNonVoters(){
+    if(reminderBusy||!votesOpen||finaleStarted||!nationalView||gameId==="loading"||totalPlayers===votedCount)return;
+    setReminderBusy(true);setReminderFeedback(null);
+    const scope=String(gameId)+":"+tour;
+    try{
+      const result=await adminRequest("/admin/vote-reminders",{gameId:String(gameId),tour:Number(tour)});
+      if(result.accepted!==true||result.verified!==true)throw Error("Envoi non confirmé.");
+      setReminderFeedback({scope,text:result.sent?result.sent+" joueur(s) alerté(s)."+(result.skipped?" "+result.skipped+" déjà alerté(s) depuis moins d’une minute.":""):result.skipped?"Les joueurs concernés ont déjà reçu un rappel depuis moins d’une minute.":"Tous les joueurs ont validé leur vote."});
+      setNationalView(await adminRequest("/admin/game"));
+    }catch(e){reportActionError(e);}finally{setReminderBusy(false);}
+  }
+  async function adminRequest(path,body){
+    const current=auth.currentUser;
+    if(!adminSession||window.location.origin!=="https://miss2027.onrender.com"||!current||current.uid!==import.meta.env.VITE_ADMIN_UID)throw Error("Action réservée à la régie.");
+    const token=await current.getIdToken();
+    const res=await fetch("https://miss2027-api.onrender.com"+path,{method:body===undefined?"GET":"POST",headers:{Authorization:"Bearer "+token,...(body===undefined?{}:{"Content-Type":"application/json"})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(45000),cache:"no-store"});
+    const data=await res.json();
+    if(!res.ok)throw Error(({close_votes_first:"Ferme les votes avant de valider.",game_closed:"Active d’abord l’ouverture du jeu.",game_changed:"La partie a changé.",round_changed:"Le tour a changé.",invalid_vote:"Sélection officielle non valide.",invalid_member:"Ce joueur ne fait plus partie de ce groupe.",invalid_group:"Ce groupe n’existe plus.",membership_locked:"Suppression impossible après le début des votes. Remets d’abord le jeu à zéro.",confirmation_required:"Confirmation manquante.",group_delete_not_verified:"La suppression du groupe n’a pas pu être confirmée.",reset_not_verified:"La suppression n’a pas pu être vérifiée.",game_finished:"Les résultats sont déjà publiés.",votes_closed:"Les votes sont fermés.",already_voted:"Ce joueur a déjà validé son vote.",reminder_not_verified:"Le rappel n’a pas pu être confirmé.",clear_alert_not_verified:"L’effacement de l’alerte n’a pas pu être confirmé."})[data.error]||"Serveur de la régie indisponible.");
+    return data;
+  }
+  async function toggleControl(kind,open){
+    if(controlBusy||!gameId||gameId==="loading"||(kind==="votes"&&open&&!connectionsOpen))return;
+    setControlBusy(true);
+    try{await adminRequest("/admin/"+kind,{gameId:String(gameId),open});setNationalView(await adminRequest("/admin/game"));}catch(e){reportActionError(e);}finally{setControlBusy(false);}
+  }
+  useEffect(()=>{
+    let active=true,busy=false;
+    const poll=async()=>{
+      if(!active||busy)return;busy=true;
+      try{const data=await adminRequest("/admin/game");if(active){setNationalView(data);setNationalError("");}}
+      catch(err){if(active)setNationalError(err.message);}
+      finally{busy=false;}
+    };
+    void poll();const timer=setInterval(poll,10000);
+    return()=>{active=false;clearInterval(timer);};
+  },[user.uid,gameId,tour]);
   const [selection, setSelection] = useState([]);
   const [showDangerZone, setShowDangerZone] = useState(false);
-  const [resetConfirmation, setResetConfirmation] = useState("");
+  const [resetKind,setResetKind]=useState("");
+  const [resetConfirmation,setResetConfirmation]=useState("");
+  const [resetBusy,setResetBusy]=useState(false);
+  const [resetFeedback,setResetFeedback]=useState("");
   const [ranking, setRanking] = useState({});
   const [savingFinalRanking, setSavingFinalRanking] = useState(false);
+  const [publishing,setPublishing]=useState(false);
   const [advancingTour, setAdvancingTour] = useState(false);
   const [votesExpanded, setVotesExpanded] = useState(false);
+  const [expandedVoteGroup,setExpandedVoteGroup]=useState(null);
+  const [reminderBusy,setReminderBusy]=useState(false);
+  const [reminderFeedback,setReminderFeedback]=useState(null);
   const [rankExpanded, setRankExpanded] = useState(false);
-  const [playersExpanded, setPlayersExpanded] = useState(false);
-  const [moderationBusy, setModerationBusy] = useState("");
+  const [expandedGroup,setExpandedGroup]=useState(null);
+  const [removing,setRemoving]=useState(null);
+  const [deleteTarget,setDeleteTarget]=useState(null),[deleteWord,setDeleteWord]=useState(""),[deleteBusy,setDeleteBusy]=useState(false),[deleteFeedback,setDeleteFeedback]=useState("");
+  const [favoritesExpanded,setFavoritesExpanded]=useState(false);
+  const [groupsExpanded,setGroupsExpanded]=useState(false);
+  const resetWord=resetKind==="game"?"JEU":"INSCRIPTIONS";
+  async function confirmReset(){
+    if(resetBusy||!resetKind||resetConfirmation!==resetWord)return;
+    if(!window.confirm(resetKind==="game"?"Dernière confirmation : effacer les votes et résultats, fermer les connexions et renvoyer les joueurs dans leur groupe, sans supprimer les inscriptions ?":"Dernière confirmation : supprimer tous les joueurs, groupes et invitations ?"))return;
+    setResetBusy(true);setResetFeedback("");
+    try{
+      const current=auth.currentUser;
+      if(!adminSession||window.location.origin!=="https://miss2027.onrender.com"||!current||current.uid!==import.meta.env.VITE_ADMIN_UID)throw Error("Action réservée à la régie.");
+      const token=await current.getIdToken();
+      const response=await fetch("https://miss2027-api.onrender.com/admin/reset",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({kind:resetKind,confirmation:resetConfirmation,confirmed:true}),signal:AbortSignal.timeout(90000),cache:"no-store"});
+      const result=await response.json();
+      if(!response.ok){
+        const labels={votes_open:"votes ouverts",finale:"finale lancée",round:"tour déjà avancé",votes_exist:"votes enregistrés",official_selections:"sélections officielles enregistrées",results_exist:"résultats existants"};
+        const why=(result.reasons||[]).map(code=>labels[code]||code).join(", ");
+        const messages={reset_not_verified:"Impossible de confirmer la suppression dans Firebase.",conflict:"Conflit de données : aucune confirmation de suppression.",reset_game_first:"Remets d’abord le jeu à zéro avant de supprimer les inscriptions.",admin_required:"Compte administrateur non autorisé.",room_not_initialized:"La régie n’est pas encore initialisée.",too_many_requests:"Réessaie dans une minute.",production_registration_disabled:"Serveur indisponible."};
+        throw Error((messages[result.error]||"Réinitialisation refusée.")+(why?" ("+why+")":""));
+      }
+      if(result.kind!==resetKind||!result.gameId||result.verified!==true||(resetKind==="game"&&result.remaining?.entered!==0)||(resetKind==="registrations"&&(result.remaining?.groups!==0||result.remaining?.players!==0)))throw Error("Réponse inattendue : vérifie les données avant de recommencer.");
+      setResetFeedback(resetKind==="game"?"Jeu remis à zéro. Connexions fermées, joueurs renvoyés dans leur groupe. Inscriptions conservées.":`${result.before?.groups??0} groupe(s) et ${result.before?.players??0} inscription(s) supprimés. Vérification Firebase : 0 groupe, 0 joueur.`);
+      setResetKind("");setResetConfirmation("");
+      setNationalView(await adminRequest("/admin/game"));
+    }catch(err){const message="Attention : "+(err.message||"réponse inconnue")+". Vérifie l’état du concours avant toute nouvelle tentative.";setResetFeedback(message);window.alert(message);}
+    finally{setResetBusy(false);}
+  }
 
   useEffect(() => {
     const current = adminSelections[`tour${tour}`];
@@ -130,6 +269,12 @@ export default function Admin({ user, setUser }) {
     savedFinalRanking.length === 5 &&
     finalRankingOrder.every((id, index) => id !== null && Number(savedFinalRanking[index]) === id);
 
+  async function launchShow(){
+    if(publishing||votesOpen||finaleStarted||!finalRankingValidated)return;
+    if(!window.confirm("Lancer définitivement le show pour toutes les salles ? Les résultats seront figés."))return;
+    setPublishing(true);
+    try{await adminRequest("/admin/finale",{gameId:String(gameId),confirmed:true});setNationalView(await adminRequest("/admin/game"));}catch(e){reportActionError(e);}finally{setPublishing(false);}
+  }
   const handleValidate = async () => {
     if (savingFinalRanking) return;
     if (tour === 3 && finalRankingValidated) return;
@@ -153,16 +298,19 @@ export default function Admin({ user, setUser }) {
           return;
         }
 
-        const missingPlayers = Object.entries(players || {})
+        const latest=await adminRequest("/admin/game");
+        if(latest.gameId!==String(gameId)||latest.tour!==tour||latest.votesOpen)throw Error("Le concours a changé. Actualise avant de continuer.");
+        setNationalView(latest);
+        const missingPlayers = Object.entries(latest.players || {})
           .filter(([, player]) => {
             const vote = player?.[`tour${tour}`];
             return !(Array.isArray(vote) ? vote.length > 0 : vote && Object.keys(vote).length > 0);
-          }).map(([pseudo]) => pseudo);
+          }).map(([,p]) => p.pseudo+" · "+p.groupName);
 
         if (missingPlayers.length > 0) {
           const names = missingPlayers.slice(0, 8).join(", ");
           const extra = missingPlayers.length > 8 ? "…" : "";
-          const message = `⚠️ ${missingPlayers.length} joueur(s) sur ${Object.keys(players || {}).length} n'ont pas voté au tour ${tour}.\n${names}${extra}\n\nPasser au tour suivant malgré les votes manquants ?`;
+          const message = `⚠️ ${missingPlayers.length} joueur(s) sur ${Object.keys(latest.players || {}).length} n'ont pas voté au tour ${tour}.\n${names}${extra}\n\nPasser au tour suivant malgré les votes manquants ?`;
           if (!window.confirm(message)) return;
         }
 
@@ -174,8 +322,8 @@ export default function Admin({ user, setUser }) {
           alert("⛔ Les votes ont été rouverts. Passage de tour annulé.");
           return;
         }
-        await updateAdminSelections(tour, selection);
-        await updateTour(tour + 1);
+        await adminRequest("/admin/round",{gameId:String(gameId),tour,selection});
+        setNationalView(await adminRequest("/admin/game"));
       } catch (error) {
         reportActionError(error);
       } finally {
@@ -203,7 +351,7 @@ export default function Admin({ user, setUser }) {
 
     setSavingFinalRanking(true);
     try {
-      await updateAdminSelections(3, ordered);
+      await adminRequest("/admin/round",{gameId:String(gameId),tour:3,selection:ordered});
     } catch (error) {
       reportActionError(error);
     } finally {
@@ -223,32 +371,8 @@ export default function Admin({ user, setUser }) {
   const usedRanks = Object.values(ranking).filter(Boolean);
   const playerEntries = Object.entries(players || {});
   const totalPlayers = playerEntries.length;
-  const warnPlayer = async (pseudo, player) => {
-    if (!player?.uid) return alert("Impossible d’identifier le joueur Firebase.");
-    if (!window.confirm(`Envoyer un dernier avertissement à ${pseudo} ?`)) return;
-    setModerationBusy(pseudo);
-    try {
-      await push(ref(database, "rooms/miss2027/chat"), {
-        author: "admin",
-        targetUid: player.uid,
-        text: `❌ ${pseudo}, tu dépasses les limites, dernier avertissement !!!`,
-        date: Date.now()
-      });
-    } catch (error) { reportActionError(error); }
-    finally { setModerationBusy(""); }
-  };
-  const toggleChatBlock = async (pseudo, player) => {
-    if (!player?.uid) return alert("Impossible d’identifier le joueur Firebase.");
-    const blocked = player.chatBlocked === true;
-    if (!window.confirm(blocked ? `Rétablir le chat pour ${pseudo} ?` : `Empêcher ${pseudo} d’écrire dans le chat ?`)) return;
-    setModerationBusy(pseudo);
-    try {
-      await set(ref(database, `rooms/miss2027/players/${pseudo}/chatBlocked`), !blocked);
-    } catch (error) { reportActionError(error); }
-    finally { setModerationBusy(""); }
-  };
   const votedCount = playerEntries.filter(([, player]) => playerHasVoted(player)).length;
-  const standings = playerEntries.map(([pseudo, player]) => ({ pseudo, points: calculatePoints(player, adminSelections) }))
+  const standings = playerEntries.map(([uid, player]) => ({ uid, pseudo:player.pseudo+" · "+player.groupName, points: calculatePoints(player, adminSelections) }))
     .sort((a,b) => b.points-a.points || a.pseudo.localeCompare(b.pseudo,"fr"));
   // Cumulative popularity: 1 point per selection in rounds 1 and 2;
   // in the final, ordered predictions award 5 to Miss France, then 4, 3, 2, 1.
@@ -268,68 +392,128 @@ export default function Admin({ user, setUser }) {
     <div className="tv-page tv-admin-page tv-show-v3">
       <style>{votePulseKeyframes}</style>
 
-      {finaleStarted && (
-        <FinaleOverlay
-          players={players}
-          adminSelections={adminSelections}
-          isAdmin={true}
-        />
-      )}
+      {finaleStarted && <p role="status">Show national lancé : résultats figés.</p>}
 
       <header className="regie-header">
         <div><span className="regie-eyebrow">♛ MISS FRANCE 2027</span><h1>RÉGIE DU DIRECT</h1><p>PILOTAGE DU CONCOURS <strong>TOUR {tour} / 3</strong></p></div>
         <div className="regie-header-right"><span className="regie-live">● LIVE</span><button type="button" className="regie-logout" disabled={loggingOut} onClick={handleLogout}>↪ {loggingOut?"Déconnexion…":"Se déconnecter"}</button></div>
       </header>
 
-      <section className="regie-kpis" aria-label="Statistiques du concours">
-        <button type="button" className="regie-kpi" aria-expanded={playersExpanded} onClick={()=>setPlayersExpanded(x=>!x)}><span className="regie-kpi-icon">♙</span><strong>{totalPlayers}</strong><span>JOUEURS {playersExpanded?"⌃":"⌄"}</span></button>
-        <button type="button" className="regie-kpi" aria-expanded={votesExpanded} onClick={()=>setVotesExpanded(x=>!x)}><span className="regie-kpi-icon green">✓</span><strong>{votedCount}/{totalPlayers}</strong><span>VOTES VALIDÉS {votesExpanded?"⌃":"⌄"}</span></button>
-        <button type="button" className="regie-kpi" aria-expanded={rankExpanded} onClick={()=>setRankExpanded(x=>!x)}><span className="regie-kpi-icon gold">🏆</span><strong>TOP</strong><span>CLASSEMENT {rankExpanded?"⌃":"⌄"}</span></button>
-      </section>
-      {playersExpanded && <section className="regie-expand" aria-label="Modération des joueurs">
-        <h3>JOUEURS INSCRITS · MODÉRATION DU CHAT</h3>
-        <p className="regie-muted" style={{fontSize:12}}>Les joueurs enregistrés sont listés ici (leur présence en ligne n’est pas vérifiée).</p>
-        <div style={{display:"grid",gap:10}}>
-          {playerEntries.map(([pseudo,player])=>(
-            <div key={pseudo} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap",padding:"12px",background:"rgba(18,35,75,.8)",border:"1px solid rgba(128,175,245,.35)",borderRadius:12}}>
-              <strong style={{overflowWrap:"anywhere"}}>{pseudo} {player?.chatBlocked===true && <span style={{color:"#ffb4b4",fontSize:12}}>· Chat bloqué</span>}</strong>
-              <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
-                <button type="button" disabled={moderationBusy===pseudo || !player?.uid} onClick={()=>warnPlayer(pseudo,player)} style={{background:"#7d4310",padding:"9px 11px",fontSize:12}}>⚠️ Avertir</button>
-                <button type="button" disabled={moderationBusy===pseudo || !player?.uid} onClick={()=>toggleChatBlock(pseudo,player)} style={{background:player?.chatBlocked===true?"#176849":"#8a2038",padding:"9px 11px",fontSize:12}}>{player?.chatBlocked===true?"🔓 Débloquer":"🔇 Bloquer chat"}</button>
-              </div>
-            </div>
-          ))}
-          {totalPlayers===0 && <p className="regie-muted">Aucun joueur inscrit.</p>}
-        </div>
-      </section>}
-      {votesExpanded && <section className="regie-expand"><h3>SUIVI DES VOTES · TOUR {tour}</h3><div className="regie-player-grid">{playerEntries.map(([pseudo,player])=><div key={pseudo} className={"regie-player-status "+(playerHasVoted(player)?"yes":"no")}><span>{pseudo}</span><b>{playerHasVoted(player)?"✓ VOTÉ":"✕ PAS VOTÉ"}</b></div>)}</div>{totalPlayers===0&&<p>Aucun joueur enregistré.</p>}</section>}
-      {rankExpanded && <section className="regie-expand"><h3>CLASSEMENT DES JOUEURS</h3><div className="regie-standing-list">{standings.map((p,i)=><div key={p.pseudo}><strong>{i===0?"👑":String(i+1).padStart(2,"0")}</strong><span>{p.pseudo}</span><b>{p.points} pts</b></div>)}</div>{!standings.length&&<p>Aucun score pour le moment.</p>}</section>}
-
+      <PublicInvitation/>
+      {alertRooms.length>0&&<div className="regie-chat-alerts" role="alert">{alertRooms.map(g=><button type="button" key={g.id} className="regie-chat-alert-button" onClick={()=>openAlertRoom(g.id)}>⚠ ALERTE CHAT · {g.name} ({g.count})</button>)}</div>}
+      {alertError&&<p role="alert" style={{color:"#ffb3b3"}}>Suivi des alertes indisponible : {alertError} <button type="button" onClick={()=>void loadAlerts()}>Réessayer</button></p>}
+      {nationalError&&<p role="alert" style={{color:"#ffb3b3"}}>Statistiques non actualisées : {nationalError}</p>}
+      {!nationalView&&!nationalError&&<p role="status">Chargement des inscriptions…</p>}
+      {nationalView&&<p className="regie-muted">{nationalView.groupCount} salles et groupes · suivi national</p>}
       <section className="regie-controls"><h2>COMMANDES DE LA RÉGIE</h2><div className="regie-control-grid">
-        <button type="button" className={"regie-switch "+(connectionsOpen?"is-on":"is-off")} onClick={()=>safely(()=>updateConnectionsOpen(!connectionsOpen))}><span>⇥</span><b>CONNEXIONS</b><strong>{connectionsOpen?"ON":"OFF"}</strong></button>
-        <button type="button" className={"regie-switch "+(votesOpen?"is-on":"is-off")} onClick={()=>safely(()=>updateVotesOpen(!votesOpen))}><span>✉</span><b>VOTES</b><strong>{votesOpen?"ON":"OFF"}</strong></button>
+        <button type="button" className={"regie-switch "+(connectionsOpen?"is-on":"is-off")} disabled={controlBusy||gameId==="loading"} onClick={()=>void toggleControl("connections",!connectionsOpen)}><span>⇥</span><b>OUVERTURE DU JEU</b><strong>{connectionsOpen?"ON":"OFF"}</strong></button>
+        <button type="button" className={"regie-switch "+(votesOpen?"is-on":"is-off")+(!connectionsOpen&&!votesOpen?" regie-votes-locked":"")} disabled={controlBusy||finaleStarted||gameId==="loading"||(!connectionsOpen&&!votesOpen)} onClick={()=>void toggleControl("votes",!votesOpen)}><span>✉</span><b>VOTES</b><strong>{votesOpen?"ON":"OFF"}</strong>{!connectionsOpen&&!votesOpen&&<small>🔒 Ouvre le jeu d’abord</small>}</button>
         <button type="button" disabled={!demoLoaded} className={"regie-switch "+(demoEnabled?"is-on":"is-off")} onClick={()=>safely(()=>updateDemoEnabled(!demoEnabled))}><span>▣</span><b>MODE DÉMO</b><strong>{!demoLoaded?"…":demoEnabled?"ON":"OFF"}</strong></button>
-        <button type="button" className="regie-show" disabled={tour!==3 || finaleStarted || !finalRankingValidated || savingFinalRanking} onClick={()=>{if(window.confirm("Lancer le show final maintenant ?"))safely(()=>updateFinaleStarted(true));}}><span>♛</span><b>SHOW FINAL</b><strong>{finaleStarted?"SHOW LANCÉ":"LANCER LE SHOW"}</strong></button>
+        <button type="button" className="regie-show" disabled={publishing||votesOpen||finaleStarted||!finalRankingValidated} onClick={()=>void launchShow()}><span>♛</span><b>SHOW FINAL</b><strong>{finaleStarted?"SHOW LANCÉ":publishing?"PUBLICATION…":"LANCER LE SHOW"}</strong></button>
       </div></section>
 
-      <div className="regie-info-grid">
-        <AdminLiveChat user={user} />
-        <section className="regie-panel"><div className="regie-panel-heading"><h3>⭐ MISS FAVORITES</h3><span>TOUR {tour}</span></div>
-          {popularity.map(m=><div className="regie-popularity" key={m.id}><div><span>{m.label}</span><strong>{m.count} pts</strong></div><div className="regie-meter"><span style={{width:(100*m.count/maxPopularity)+"%"}} /></div><small>Cumul des sélections · tours 1, 2 et finale</small></div>)}
-          {!popularity.length&&<p>Aucune candidate à afficher.</p>}
-        </section>
-      </div>
+      <AdminFeedback request={adminRequest} unread={nationalView?.feedbackUnread}/>
+      <ConsumptionPanel stats={nationalView?.loadStats} error={nationalError}/>
+      {Array.isArray(nationalView?.excludedPlayers)&&nationalView.excludedPlayers.length>0&&<details className="regie-panel" style={{margin:"12px 0",padding:14,border:"1px solid #e8bd78",borderRadius:14}}>
+        <summary style={{cursor:"pointer",fontWeight:800,color:"#ffe1a0"}}>JOUEURS EXCLUS ({nationalView.excludedPlayers.length})</summary>
+        <p className="regie-muted">Autorise un joueur à se réinscrire avec son pseudo. Les anciens votes et groupes ne sont pas restaurés.</p>
+        {nationalView.excludedPlayers.map(player=><div key={player.uid} style={{display:"grid",gap:8,padding:12,marginTop:8,border:"1px solid #607eae",borderRadius:12}}><strong style={{overflowWrap:"anywhere"}}>{player.pseudo}</strong><button type="button" disabled={!!removing||finaleStarted||gameId==="loading"} onClick={()=>void restoreMember(player)} style={{background:"#176b43",color:"#fff",border:"1px solid #75ffb3",borderRadius:10,padding:12,fontWeight:800}}>{removing===player.uid?"Réautorisation…":"Autoriser la réinscription"}</button></div>)}
+      </details>}
+      <section className="regie-kpis" aria-label="Statistiques du concours">
+        <button type="button" className="regie-kpi" aria-expanded={groupsExpanded} onClick={()=>setGroupsExpanded(x=>!x)}><span className="regie-kpi-icon">♟</span><strong>{nationalView?groups.length:"…"}</strong><span>GROUPES CRÉÉS {groupsExpanded?"⌃":"⌄"}</span></button>
+        <button type="button" className="regie-kpi" aria-expanded={votesExpanded} onClick={()=>setVotesExpanded(x=>!x)}><span className="regie-kpi-icon green">✓</span><strong>{nationalView?`${votedCount}/${totalPlayers}`:"…"}</strong><span>VOTES VALIDÉS {votesExpanded?"⌃":"⌄"}</span></button>
+        <button type="button" className="regie-kpi" aria-expanded={rankExpanded} onClick={()=>setRankExpanded(x=>!x)}><span className="regie-kpi-icon gold">🏆</span><strong>TOP</strong><span>CLASSEMENT {rankExpanded?"⌃":"⌄"}</span></button>
+        <button type="button" className="regie-kpi" aria-expanded={favoritesExpanded} onClick={()=>setFavoritesExpanded(x=>!x)}><span className="regie-kpi-icon gold">★</span><strong>TOP 5</strong><span>MISS FAVORITES {favoritesExpanded?"⌃":"⌄"}</span></button>
+      </section>
 
-      <details className="regie-danger" open={showDangerZone} onToggle={event=>setShowDangerZone(event.currentTarget.open)}>
-        <summary>⚠️ Zone sensible — Réinitialiser la partie</summary>
-        <p>Cette action efface tous les joueurs, votes et résultats du jeu. Elle est irréversible.</p>
-        <label htmlFor="reset-confirm">Écris <strong>RESET</strong> pour confirmer :</label>
-        <input id="reset-confirm" value={resetConfirmation} onChange={event=>setResetConfirmation(event.target.value)} autoComplete="off" />
-        <button disabled={resetConfirmation!=="RESET"} onClick={()=>{
-          if(!window.confirm("Dernière confirmation : effacer définitivement toute la partie ?"))return;
-          safely(async()=>{await resetGame();setResetConfirmation("");setShowDangerZone(false);});
-        }}>Supprimer la partie et recommencer</button>
+
+      {favoritesExpanded&&<section className="regie-expand"><div className="regie-panel-heading"><h3>⭐ MISS FAVORITES</h3><span>TOUR {tour}</span></div>
+        {popularity.map(m=><div className="regie-popularity" key={m.id}><div><span>{m.label}</span><strong>{m.count} pts</strong></div><div className="regie-meter"><span style={{width:(100*m.count/maxPopularity)+"%"}} /></div></div>)}
+        <small className="regie-muted">Cumul des sélections · tours 1, 2 et finale</small>
+      </section>}
+      {groupsExpanded&&<section className="regie-expand" aria-label="Groupes et salles créés">
+        <h3>GROUPES ET SALLES CRÉÉS</h3>
+        <div className="regie-group-list">
+          {groups.map(g=>{
+            const members=playerEntries.filter(([,player])=>(player.groupIds||[player.groupId]).includes(g.id)).sort(([,a],[,b])=>a.pseudo.localeCompare(b.pseudo,"fr"));
+            const opened=expandedGroup===g.id;
+            return <div className="regie-group-card" key={g.id}>
+              <button type="button" className="regie-group-toggle" aria-expanded={opened} onClick={()=>setExpandedGroup(old=>old===g.id?null:g.id)}>
+                <span><strong>{g.name}</strong><small>{g.type==="public"?"Salle publique":g.type==="private"?"Groupe privé"+(g.ownerPseudo?" · Créateur : "+g.ownerPseudo:""):""}</small></span>
+                <b>{g.memberCount}/30</b><span aria-hidden="true">{opened?"⌃":"⌄"}</span>
+              </button>
+              {opened&&<div className="regie-group-members">
+                <p className="regie-muted" style={{fontSize:12,margin:"0 0 4px"}}>Joueurs inscrits · Modération du chat</p>
+                {members.map(([uid,player])=>(
+                  <div key={uid} className="regie-group-member">
+                    <strong style={{overflowWrap:"anywhere"}}>{player.pseudo}{g.ownerPseudo===player.pseudo&&<span style={{color:"#f1ce91",fontSize:12}}> · Créateur</span>}{player.chatBlocked===true&&<span style={{color:"#ffb4b4",fontSize:12}}> · Chat bloqué</span>}</strong>
+                    <div className="regie-member-actions">
+                      <button type="button" className="regie-member-warn" onClick={()=>void moderate({...player,groupId:g.id,groupName:g.name},"warn")}>Avertir</button>
+                      <button type="button" className={player.chatBlocked?"regie-member-unblock":"regie-member-block"} onClick={()=>void moderate({...player,groupId:g.id,groupName:g.name},player.chatBlocked?"unblock":"block")} aria-label={player.chatBlocked?"Débloquer le chat":"Bloquer le chat"}>{player.chatBlocked?"Débloquer":"Bloquer"}</button>
+                      <button type="button" className="regie-member-remove" disabled={!!removing||finaleStarted||gameId==="loading"} onClick={()=>void removeMember({...player,groupId:g.id,groupName:g.name})}>{removing===uid?"Retrait…":"Retirer"}</button>
+                    </div>
+                  </div>
+                ))}
+                {!members.length&&<p className="regie-muted">Aucun joueur inscrit dans ce groupe.</p>}
+                <button type="button" disabled={deleteBusy||votesOpen||finaleStarted||tour!==1||gameId==="loading"} onClick={()=>{setDeleteTarget(g);setDeleteWord("");setDeleteFeedback("");}} style={{width:"100%",marginTop:10,padding:11,borderRadius:10,border:"1px solid #ff8793",background:"#8a2542",color:"#fff",fontWeight:800}}>Supprimer ce groupe</button>
+                {deleteTarget?.id===g.id&&<div style={{display:"grid",gap:9,marginTop:10,padding:12,border:"1px solid #ff8793",borderRadius:10,background:"#38172c"}}>
+                  <strong>Supprimer « {g.name} » ?</strong>
+                  <p style={{fontSize:13,margin:0}}>Le groupe, son chat et ses invitations seront supprimés. Les joueurs inscrits ailleurs gardent leurs autres groupes. Les autres pourront se réinscrire.</p>
+                  <label>Écris SUPPRIMER pour confirmer<input value={deleteWord} onChange={e=>setDeleteWord(e.target.value)} autoCapitalize="characters" autoComplete="off" disabled={deleteBusy}/></label>
+                  <button type="button" disabled={deleteBusy||deleteWord!=="SUPPRIMER"||votesOpen||finaleStarted||tour!==1} onClick={()=>void confirmDeleteGroup()} style={{background:"#8a2542",color:"#fff"}}>{deleteBusy?"Suppression…":"Confirmer définitivement"}</button>
+                  <button type="button" disabled={deleteBusy} onClick={()=>{setDeleteTarget(null);setDeleteWord("");}}>Annuler</button>
+                </div>}
+              </div>}
+            </div>;
+          })}
+        </div>
+        {!groups.length&&<p className="regie-muted">Aucun groupe créé.</p>}
+        {deleteFeedback&&<p role="status" style={{color:"#a7ffd2"}}>{deleteFeedback}</p>}
+      </section>}
+      {votesExpanded&&<section className="regie-expand"><h3>SUIVI DES VOTES · TOUR {tour}</h3>
+      <div style={{margin:"10px 0 14px",display:"grid",gap:6}}>
+        <button type="button" className="regie-vote-reminder" disabled={reminderBusy||!nationalView||!votesOpen||finaleStarted||gameId==="loading"||totalPlayers===votedCount} onClick={()=>void remindAllNonVoters()} style={{width:"100%",boxSizing:"border-box",minHeight:54,padding:"12px 10px",background:"#9a273c",border:"1px solid #ff8793",borderRadius:12,color:"#fff",fontWeight:800,fontSize:15,opacity:(!votesOpen||finaleStarted||totalPlayers===votedCount)?0.55:1}}>
+          {reminderBusy?"Envoi des rappels…":"🔔 Alerter tous les non-votants"}{!reminderBusy&&nationalView&&" ("+(totalPlayers-votedCount)+")"}
+        </button>
+        {reminderFeedback?.scope===String(gameId)+":"+tour&&<p role="status" style={{color:"#a7ffd2",fontSize:13,margin:0,textAlign:"center"}}>{reminderFeedback.text}</p>}
+      </div>
+        <div className="regie-group-list">
+          {groups.map(g=>{
+            const members=playerEntries.filter(([,p])=>(p.groupIds||[p.groupId]).includes(g.id)).sort(([,x],[,y])=>Number(!!playerHasVoted(x))-Number(!!playerHasVoted(y))||x.pseudo.localeCompare(y.pseudo,"fr"));
+            const count=members.filter(([,p])=>playerHasVoted(p)).length,total=members.length,opened=expandedVoteGroup===g.id;
+            const state=total===0?"empty":count===total?"complete":"incomplete";
+            return <div key={g.id} className={"regie-vote-group "+state}>
+              <button type="button" className="regie-vote-group-toggle" aria-expanded={opened} onClick={()=>setExpandedVoteGroup(old=>old===g.id?null:g.id)}>
+                <span><strong>{g.name}</strong><small>{total===0?"Aucun joueur inscrit":state==="complete"?"Tous les votes validés":(total-count)+" vote"+(total-count>1?"s":"")+" en attente"}</small></span>
+                <b>{count}/{total}</b><span aria-hidden="true">{opened?"⌃":"⌄"}</span>
+              </button>
+              {opened&&<div className="regie-vote-members">
+                {members.map(([uid,p])=>{const voted=!!playerHasVoted(p);return <div key={uid} className={"regie-vote-member "+(voted?"yes":"no")}>
+                  <strong>{p.pseudo}</strong><span>{voted?"✓ VOTÉ":"✕ PAS VOTÉ"}</span>
+                </div>})}
+                {!members.length&&<p className="regie-muted">Aucun joueur inscrit.</p>}
+              </div>}
+            </div>;
+          })}
+        </div>
+        {!groups.length&&<p>Aucun groupe enregistré.</p>}
+        {!votesOpen&&<p className="regie-muted" style={{fontSize:12}}>Les rappels sont disponibles pendant l’ouverture des votes.</p>}
+      </section>}
+      {rankExpanded && <section className="regie-expand"><h3>CLASSEMENT DES JOUEURS</h3><div className="regie-standing-list">{standings.map((p,i)=><div key={p.uid}><strong>{i===0?"👑":String(i+1).padStart(2,"0")}</strong><span>{p.pseudo}</span><b>{p.points} pts</b></div>)}</div>{!standings.length&&<p>Aucun score pour le moment.</p>}</section>}
+
+
+
+      <details id="regie-room-chat" className="regie-panel regie-chat-fold" open={chatExpanded} onToggle={event=>setChatExpanded(event.currentTarget.open)}>
+        <summary><span>💬 Chat des salles</span>{alertRooms.length>0&&<span className="regie-chat-fold-alert">{alertRooms.reduce((sum,g)=>sum+g.count,0)} alerte(s)</span>}</summary>
+        {chatExpanded&&<div className="regie-chat-fold-content">
+        {alertDirectory!==null&&!alertError&&alertRooms.length===0&&<p className="regie-muted" role="status">Aucune alerte en attente.</p>}
+        <label style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",marginTop:10}}>Choisir la salle <select aria-label="Choisir la salle" value={chatGroup} onChange={e=>setChatGroup(e.target.value)}><option value="">Sélectionner…</option>{chatRooms.map(([id,name])=><option key={id} value={id}>{alertCount(id)>0?"🔴 ":""}{name}{unreadFor(id)>0?" · "+unreadFor(id)+" nouveau(x)":""}{alertCount(id)>0?" · "+alertCount(id)+" alerte(s)":""}</option>)}</select></label>
+        {alertRooms.length>0&&<div className="regie-chat-alerts">{alertRooms.map(g=><button type="button" key={g.id} className="regie-chat-alert-button" onClick={()=>setChatGroup(g.id)}>⚠ {g.name} · {g.count} alerte{g.count>1?"s":""}</button>)}</div>}
+        {chatGroup&&chatRooms.some(([id])=>id===chatGroup)&&<ChatBubble key={chatGroup} inline user={user} groupRequest={chatRequest} roomId={chatGroup} onRead={chatRead} onReportChange={refreshReports} groupName={chatRooms.find(([id])=>id===chatGroup)?.[1]}/>}
+        </div>}
       </details>
+
+
 
       <h2 className="regie-selection-heading">♛ SÉLECTION OFFICIELLE DES MISS</h2>
       {/* Sélection tour 1 & 2 */}
@@ -446,6 +630,31 @@ export default function Admin({ user, setUser }) {
         {tour === 3 && !finalRankingValidated && <p role="status" style={{color:"#ffd48a",fontWeight:700,marginTop:10}}>Le show final reste verrouillé tant que le classement officiel n'est pas validé.</p>}
       </div>
 
+      <div aria-hidden="true" style={{height:100,pointerEvents:"none"}} />
+      <details className="regie-danger" open={showDangerZone} onToggle={event=>setShowDangerZone(event.currentTarget.open)}>
+        <summary>⚠️ Zone sensible — Réinitialisation</summary>
+        <div style={{display:"grid",gap:12,marginTop:12}}>
+          <div style={{border:"1px solid #dd9b48",borderRadius:12,padding:12,background:"rgba(172,106,28,.12)"}}>
+            <button type="button" disabled={resetBusy} style={{width:"100%",background:"#986020",border:"1px solid #ffc87e",color:"#fff",fontWeight:800}} onClick={()=>{setResetKind("game");setResetConfirmation("");setResetFeedback("");}}>Remettre le jeu à zéro</button>
+            <p>Efface les votes, coups de cœur, sélections officielles et résultats. Retour au premier tour, votes et connexions fermés. Les joueurs retournent dans leur groupe.</p>
+            <p style={{color:"#8fffc1"}}>✓ Conserve les joueurs, les groupes, les invitations et le chat.</p>
+          </div>
+          <div style={{border:"1px solid #f26c77",borderRadius:12,padding:12,background:"rgba(160,40,65,.14)"}}>
+            <button type="button" disabled={resetBusy||votesOpen||finaleStarted||tour!==1} style={{width:"100%",background:"#a42b43",border:"1px solid #ff8793",color:"#fff",fontWeight:800}} onClick={()=>{setResetKind("registrations");setResetConfirmation("");setResetFeedback("");}}>Remettre les inscriptions à zéro</button>
+            <p>Supprime les joueurs inscrits, groupes, invitations et chats. Ferme les connexions publiques.</p>
+            <p style={{color:"#8fffc1"}}>✓ Conserve le compte administrateur et les paramètres du concours.</p>
+            <small>Si la partie a commencé, remets d’abord le jeu à zéro.</small>
+          </div>
+          {resetKind&&<div style={{border:"2px solid #ff8793",borderRadius:12,padding:12,display:"grid",gap:10}}>
+            <strong>Attention : {resetKind==="game"?"réinitialisation du jeu":"suppression des inscriptions"}</strong>
+            <label htmlFor="reset-confirm">Écris <strong>{resetWord}</strong> pour confirmer :</label>
+            <input id="reset-confirm" value={resetConfirmation} onChange={event=>setResetConfirmation(event.target.value)} autoComplete="off" autoCapitalize="characters" disabled={resetBusy}/>
+            <button type="button" disabled={resetBusy||resetConfirmation!==resetWord} onClick={confirmReset}>{resetBusy?"Réinitialisation en cours…":"Confirmer définitivement"}</button>
+            <button type="button" disabled={resetBusy} onClick={()=>{setResetKind("");setResetConfirmation("");}}>Annuler</button>
+          </div>}
+          {resetFeedback&&<p role="status" style={{color:resetFeedback.startsWith("Attention")?"#ffb3b3":"#8fffc1"}}>{resetFeedback}</p>}
+        </div>
+      </details>
 
     </div>
   );

@@ -1,0 +1,9 @@
+.public-invitation-wrap{width:min(100%,600px);margin:14px auto;text-align:center;box-sizing:border-box}
+button.public-invitation-trigger,button.public-invitation-share,.public-invitation-facebook{display:block!important;box-sizing:border-box;width:100%!important;min-height:49px!important;padding:12px 14px!important;margin:0!important;border:2px solid #dbacff!important;border-radius:13px!important;background:linear-gradient(120deg,#7131b9,#9b39d7)!important;color:#fff!important;box-shadow:0 0 10px #b04aff66!important;font-size:16px!important;font-weight:800!important;text-align:center;line-height:1.3;text-decoration:none!important;cursor:pointer}
+.public-invitation-panel .miss-invite-card{padding:16px 12px;margin:10px 0 15px}
+.public-invitation-panel .miss-invite-card h2{margin:8px 0 13px}
+.public-invitation-panel .miss-invite-goldline{margin:18px 0}
+.public-invitation-tagline{font-weight:700;color:#ffe1a0}
+.public-invitation-panel .public-invitation-facebook{background:#174fb1!important;border-color:#81b6ff!important;margin-top:10px!important}
+.public-invitation-panel .public-invitation-link{margin:10px 0 0;font-size:13px}
+.public-invitation-panel .miss-invite-status{text-align:center}

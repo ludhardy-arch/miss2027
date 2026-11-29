@@ -1,0 +1,43 @@
+name: Mise à jour contrôlée des dépendances test
+on:
+  push:
+    branches: [auth-2027-preparation]
+    paths: ['.github/workflows/test-dependency-maintenance.yml']
+permissions:
+  contents: write
+concurrency:
+  group: miss2027-test-dependencies
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Update compatible packages only
+        working-directory: miss2026-main
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts --no-fund || true
+          npm ci --no-fund
+          npm run build
+          npm audit --omit=dev --audit-level=high || true
+      - name: Update API SDK and lockfile
+        working-directory: miss2026-main/multigroup/server
+        run: |
+          npm install firebase-admin@^13 --package-lock-only --ignore-scripts --no-fund
+          npm audit fix --package-lock-only --ignore-scripts --no-fund || true
+          npm ci --omit=dev --no-fund
+          node --check server.mjs
+          node --test *.test.mjs
+          npm audit --omit=dev --audit-level=high || true
+      - name: Commit reviewed scope after successful build and tests
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add miss2026-main/package.json miss2026-main/package-lock.json miss2026-main/multigroup/server/package.json miss2026-main/multigroup/server/package-lock.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Mettre à jour les dépendances compatibles après validation'
+          git push origin HEAD:auth-2027-preparation

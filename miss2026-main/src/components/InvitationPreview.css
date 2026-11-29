@@ -1,0 +1,82 @@
+.miss-invite-overlay{position:fixed;inset:0;z-index:12000;background:rgba(3,8,24,.9);overflow:auto;overscroll-behavior:contain;padding:max(14px,env(safe-area-inset-top)) 12px max(24px,env(safe-area-inset-bottom));display:flex;align-items:flex-start;justify-content:center;box-sizing:border-box;color:#fff;font-family:Arial,sans-serif}
+.miss-invite-panel{width:min(100%,460px);margin:auto;min-width:0;outline:none}
+.miss-invite-panel *{box-sizing:border-box}
+.miss-invite-top{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px;font-size:18px}
+.miss-invite-top button{width:40px;height:40px;border-radius:50%;border:1px solid #6689ba;background:#132a51;color:#fff;font-size:20px;cursor:pointer}
+.miss-invite-card{padding:24px 16px 20px;border:3px solid #548ee0;border-radius:19px;background:radial-gradient(ellipse at 50% 12%,rgba(41,85,190,.32),transparent 36%),#0a1533;box-shadow:0 0 18px rgba(70,142,255,.25);text-align:center;overflow:hidden}
+.miss-invite-crown{height:108px;display:grid;place-items:center;background:radial-gradient(ellipse,rgba(40,87,199,.46),transparent 70%)}
+.miss-invite-crown img{display:block;width:145px;height:auto;filter:drop-shadow(0 0 10px rgba(255,216,145,.3))}
+.miss-invite-kicker{font-size:14px;font-weight:600;color:#e0c58c;margin-top:7px}
+.miss-invite-card h2{color:#ffe1a0;font-size:clamp(24px,6.5vw,30px);margin:8px 0 20px;font-weight:800;line-height:1.2}
+.miss-invite-date{font-size:16px;font-weight:600}
+.miss-invite-opening{font-size:14px;color:#a8c9ff;margin-top:6px}
+.miss-invite-goldline{position:relative;height:1px;background:linear-gradient(90deg,transparent,#ebc983,transparent);margin:26px 0}
+.miss-invite-goldline i{position:absolute;left:50%;top:50%;width:8px;height:8px;transform:translate(-50%,-50%) rotate(45deg);background:#ebc983}
+.miss-invite-group{background:#152c58;border:1px solid #577fb9;border-radius:12px;padding:15px 12px}
+.miss-invite-label{font-size:12px;color:#b6d0ff;letter-spacing:.07em}
+.miss-invite-card h3{margin:8px 0 13px;color:#ffdfa0;font-size:26px;overflow-wrap:anywhere}
+.miss-invite-password{border-top:1px solid #344f7c;padding-top:12px;font-size:14px;overflow-wrap:anywhere}
+.miss-invite-password input,.miss-invite-panel textarea{width:100%;border:1px solid #6689ba;background:#0c1c3c;color:#fff;border-radius:9px;padding:12px;font-size:16px;margin-top:9px}
+.miss-invite-green,.miss-invite-action{display:block;width:100%;border:2px solid #15ef98;border-radius:13px;min-height:52px;padding:15px 8px;background:linear-gradient(110deg,#003b26,#006f42,#009e63);box-shadow:0 0 9px #00e58a,0 0 20px rgba(0,235,137,.35);color:#fff;font-weight:800;font-size:16px;text-align:center}
+.miss-invite-green{margin-top:22px;cursor:pointer}
+.miss-invite-caption{color:#c4d9f5;font-size:13px;margin:14px 0 0}
+.miss-invite-hint{font-size:14px;color:#c4d9f5;text-align:center;line-height:1.4;margin:18px 0 12px}
+.miss-invite-action{cursor:pointer}
+.miss-invite-action:disabled{opacity:.45;cursor:default}
+.miss-invite-secondary{width:100%;padding:12px;margin-top:12px;background:#16356c;color:#fff;border:1px solid #80caff;border-radius:12px;min-height:46px;font-size:15px;font-weight:700;cursor:pointer}
+.miss-invite-panel details{margin-top:16px;color:#b6d0ff;font-size:14px}
+.miss-invite-error{color:#ffc0bf;font-size:14px;overflow-wrap:anywhere}
+.miss-invite-status{color:#a4ffd0;font-size:14px}
+
+.miss-invite-menu{padding:18px 16px;background:#102344;border:3px solid #548ee0;border-radius:19px;box-shadow:0 0 20px rgba(70,142,255,.25)}
+.miss-invite-menu .miss-invite-top{gap:8px;margin:0 0 16px}
+.miss-invite-menu h2{flex:1;text-align:center;margin:0;color:#ffe1a0;font-size:23px}
+.miss-invite-menu .miss-invite-top button{flex:0 0 36px;width:36px;height:36px}
+.miss-invite-capacity{background:#0a1533;border-radius:12px;padding:14px;display:grid;gap:10px;text-align:center;margin-bottom:16px}
+.miss-invite-capacity strong{font-size:16px;color:#e5f0ff}
+.miss-invite-capacity span{color:#8fffc1;font-size:14px}
+.miss-invite-track{height:6px;border-radius:999px;background:#263d62;overflow:hidden}
+.miss-invite-track i{display:block;height:100%;background:#15ef98;border-radius:999px;transition:width .2s}
+.miss-invite-channels{display:grid;gap:11px}
+.miss-invite-channel{display:grid;grid-template-columns:32px 1fr 18px;align-items:center;gap:12px;width:100%;min-height:54px;border:1px solid rgba(255,255,255,.3);border-radius:12px;color:white;text-align:left;padding:12px 13px;font-size:16px;font-weight:700;cursor:pointer}
+.miss-invite-channel:disabled{opacity:.45;cursor:default}
+.miss-invite-symbol{display:grid;place-items:center;font-size:24px;font-weight:900;line-height:1}
+.miss-invite-channel span:last-child{font-size:25px;text-align:right}
+.miss-invite-cancel{width:100%;margin-top:18px;padding:12px;background:transparent;border:0;color:#b6d0ff;font-size:15px;cursor:pointer}
+.miss-invite-secret{width:100%;margin:0 0 12px;border:1px solid #6689ba;border-radius:9px;padding:12px;font-size:16px;color:#fff;background:#0a1533}
+
+.miss-invite-menu .miss-invite-hint{margin:12px 0;color:#c4d9f5;font-size:13px;line-height:1.45}
+
+/* Equal side columns keep the heading truly centered; isolate the close button from global button styles. */
+.miss-invite-menu .miss-invite-top{display:grid;grid-template-columns:38px minmax(0,1fr) 38px;align-items:center;gap:6px;margin:0 0 18px}
+.miss-invite-menu .miss-invite-top h2{grid-column:2;grid-row:1;line-height:1.2;font-size:clamp(19px,5.4vw,23px)}
+.miss-invite-menu .miss-invite-top button.miss-invite-close{grid-column:3;grid-row:1;display:grid!important;place-items:center!important;width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;padding:0!important;margin:0!important;border:1px solid #577fb9!important;border-radius:12px!important;background:#152c58!important;box-shadow:none!important;color:#dceaff!important;line-height:1!important;transform:none!important}
+.miss-invite-menu .miss-invite-top button.miss-invite-close svg{display:block;margin:0;width:20px;height:20px;pointer-events:none}
+.miss-invite-menu .miss-invite-top button.miss-invite-close::before,.miss-invite-menu .miss-invite-top button.miss-invite-close::after{content:none!important;display:none!important}
+.miss-invite-menu .miss-invite-capacity{margin-bottom:20px}
+
+/* The legacy entry-panel first-button gold rule must never recolor the invitation CTA. */
+.tv-login-shell.tv-show-v3 .group-entry-panel .miss-invite-card button.miss-invite-green {
+ background:linear-gradient(135deg,#008743,#00c96b,#00a854)!important;
+ color:#fff!important;border:2px solid #46ff9b!important;
+ box-shadow:0 0 9px #00e58a,0 0 20px rgba(0,235,137,.35)!important;
+ font-size:16px!important;margin-top:22px!important;opacity:1!important;
+}
+.tv-login-shell.tv-show-v3 .group-entry-panel .miss-invite-card button.miss-invite-green:disabled {
+ background:linear-gradient(135deg,#424c58,#5c6571)!important;color:#d3d8e0!important;
+ border:2px solid #7c8693!important;box-shadow:none!important;opacity:1!important;cursor:not-allowed;transform:none!important;
+}
+
+/* Recipient invitation: one prominent action, then a separate nickname step. */
+.tv-login-shell.tv-show-v3 .group-entry-panel .miss-invite-card button.miss-invite-join-group {
+ display:grid!important;gap:8px;place-items:center;min-height:90px;padding:17px 12px!important;margin-top:0!important;box-sizing:border-box;width:100%;white-space:normal;
+}
+.miss-invite-join-group span{font-size:clamp(15px,4.5vw,19px);line-height:1.3}
+.miss-invite-join-group strong{display:block;min-width:0;max-width:100%;font-size:clamp(22px,6.5vw,30px);line-height:1.15;overflow-wrap:anywhere;text-transform:uppercase}
+.miss-invite-password-simple{margin:17px 0 0;font-size:14px;line-height:1.5;color:#fff;overflow-wrap:anywhere}
+.miss-invite-form{display:grid;gap:15px;min-width:0;box-sizing:border-box}
+.miss-invite-form h2{margin:0;font-size:clamp(21px,6vw,28px);overflow-wrap:anywhere}
+.miss-invite-form p{margin:0;line-height:1.4}
+.miss-invite-form input{min-width:0;width:100%;box-sizing:border-box;font-size:16px!important}
+.miss-invite-form input[readonly]{color:#dceaff;opacity:1}
+.tv-login-shell.tv-show-v3 .group-entry-panel .miss-invite-form button.group-entry-green:disabled{opacity:.45!important;box-shadow:none!important;cursor:not-allowed}

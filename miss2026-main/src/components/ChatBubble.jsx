@@ -1,4 +1,6 @@
  import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
+import {emptyMarker,newest,countUnread,getReadMarker,saveReadMarker} from "../chatUnread.mjs";
 import { database } from "../firebase";
 import { ref, push, onValue, get } from "firebase/database";
 
@@ -8,25 +10,79 @@ const isAdminMessage = (message) => {
   return author === "admin" || author === "hardy ludo" || author === "ludo hardy";
 };
 
-export default function ChatBubble({ user, demoMessages = null, onDemoSend = null }) {
-  const [open, setOpen] = useState(false);
+export default function ChatBubble({ user, demoMessages = null, onDemoSend = null, groupRequest = null, groupName = null, inline = false, roomId = null, onRead = null, onReportChange = null, externalOpen=null, hideBubble=false, onUnread=null, headerExtra=null, groupChatStyle=false }) {
+  const [bubbleOpen, setOpen] = useState(false);
+  const open=inline||(externalOpen===null?bubbleOpen:externalOpen);
   const [messages, setMessages] = useState([]);
   const inDemo = Array.isArray(demoMessages);
   const visibleMessages = inDemo ? demoMessages : messages;
   const [text, setText] = useState("");
   const [chatError, setChatError] = useState("");
   const [sending, setSending] = useState(false);
+  const [sendError,setSendError]=useState("");
+  const sendingRef=useRef(false);
+  const readVersion=useRef(0);
+  const chatCursor=useRef(null),chatSnapshot=useRef([]);
   const [unread, setUnread] = useState(0);
+  useEffect(()=>{onUnread?.(unread);},[unread,onUnread]);
   const [chatBlocked, setChatBlocked] = useState(false);
+  const [voteReminder,setVoteReminder]=useState(null),[dismissedReminder,setDismissedReminder]=useState(null);
+  const [reports,setReports]=useState([]),[reportBusy,setReportBusy]=useState(null),[reportNotice,setReportNotice]=useState("");
+  const marker=useRef(roomId?getReadMarker(user.uid,roomId):null);
+  const openRef=useRef(open);openRef.current=open;
+  const onReadRef=useRef(onRead);onReadRef.current=onRead;
+  const onReportChangeRef=useRef(onReportChange);onReportChangeRef.current=onReportChange;
+  function markRead(rows){
+    marker.current=newest(rows,marker.current||emptyMarker);
+    if(roomId)saveReadMarker(user.uid,roomId,marker.current);
+    onReadRef.current?.(marker.current);
+    setUnread(0);
+  }
+  function applyChat(data){
+    const next=data.delta===true?[...chatSnapshot.current,...(data.messages||[])]:data.messages||[];
+    chatSnapshot.current=next;chatCursor.current=data.cursor||null;
+    if(marker.current===null||openRef.current)markRead(next);
+    else setUnread(countUnread(next,marker.current,user.uid));
+    setVoteReminder(data.voteReminder||null);
+    setMessages(next);setChatBlocked(data.blocked===true);setReports(data.reports||[]);setChatError("");
+  }
+  async function reportRoom(){
+    if(reportBusy||!groupRequest)return;
+    if(!window.confirm("Alerter la régie d’un comportement inadapté dans le chat ?"))return;
+    setReportBusy("room");setReportNotice("");
+    try{
+      const result=await groupRequest({action:"report_room"});
+      if(result.accepted!==true||result.verified!==true)throw Error("Enregistrement de l’alerte non confirmé. Réessaie.");
+      readVersion.current++;
+      setReportNotice(result.alreadyReported?"Cette salle a déjà été signalée.":"Alerte transmise à la régie.");
+      try{applyChat(await groupRequest());}catch{}
+      onReportChangeRef.current?.();
+    }catch(e){setReportNotice("Alerte non confirmée : "+e.message);}finally{setReportBusy(null);}
+  }
+  async function clearRoomAlerts(){
+    if(!inline||reportBusy||!reports.length)return;
+    if(!window.confirm("Effacer l’alerte de "+groupName+" ? Les messages du chat et les sanctions seront conservés."))return;
+    setReportBusy("clear");setReportNotice("");
+    try{
+      const result=await groupRequest({action:"clear_room_alerts"});
+      if(result.accepted!==true||result.verified!==true||result.roomId!==roomId)throw Error("Effacement non confirmé.");
+      readVersion.current++;
+      setReports(old=>old.filter(r=>!result.clearedIds.includes(r.messageId)));
+      onReportChangeRef.current?.(result.rooms);
+      setReportNotice("Alerte effacée.");
+      try{applyChat(await groupRequest());}catch{}
+    }catch(e){setReportNotice("Effacement non confirmé : "+e.message);}finally{setReportBusy(null);}
+  }
 
   const messagesEndRef = useRef(null);
+  const messagesScrollRef = useRef(null);
 
   // Stocke l’ancien dernier message pour détecter les vrais nouveaux
   const lastMessageRef = useRef(null);
 
   // Charger messages Firebase
   useEffect(() => {
-    if (inDemo) return;
+    if (inDemo || groupRequest) return;
     const chatRef = ref(database, "rooms/miss2027/chat");
 
     const unsubscribe = onValue(chatRef, (snap) => {
@@ -61,36 +117,72 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
     });
 
     return () => unsubscribe();
-  }, [open, user.pseudo, inDemo]);
+  }, [open, user.pseudo, inDemo, groupRequest]);
 
   // Restriction du chat mise à jour en temps réel.
   useEffect(() => {
-    if (inDemo || !user?.pseudo) return;
+    if (inDemo || groupRequest || !user?.pseudo) return;
     return onValue(ref(database, `rooms/miss2027/players/${user.pseudo}/chatBlocked`),
       snap => setChatBlocked(snap.val() === true),
       error => setChatError("Modération indisponible : " + (error?.code || error?.message))
     );
-  }, [inDemo, user?.pseudo]);
+  }, [inDemo, user?.pseudo, groupRequest]);
 
+  useEffect(() => {
+    if (!groupRequest) return;
+    let active=true,busy=false,timer=null,backoff=0;
+    // Keep the last successful view during reconnects and while opening the bubble.
+    async function poll(){
+      if(!active||busy||document.visibilityState==="hidden")return;
+      busy=true;
+      try{
+        const version=readVersion.current;
+        const data=await groupRequest(undefined,chatCursor.current);
+        if(!active||version!==readVersion.current)return;
+        applyChat(data);backoff=0;
+      }catch(e){if(active){setChatError(e.message);backoff=Math.min(60000,backoff?backoff*2:15000);}}
+      finally{busy=false;}
+    }
+    const base=open?8000:30000;
+    async function tick(){await poll();if(active)timer=setTimeout(tick,Math.max(base,backoff)+Math.random()*(open?500:4000));}
+    void tick();
+    window.addEventListener("online",poll);document.addEventListener("visibilitychange",poll);
+    return()=>{active=false;clearTimeout(timer);window.removeEventListener("online",poll);document.removeEventListener("visibilitychange",poll);};
+  },[groupRequest,open,user.uid]);
+  useEffect(()=>{if(open&&groupRequest&&marker.current!==null)markRead(messages);},[open]);
   // Scroll auto
   useEffect(() => {
     if (open && messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
+      if(inline&&messagesScrollRef.current)messagesScrollRef.current.scrollTop=messagesScrollRef.current.scrollHeight;
+      else messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
     }
-  }, [messages, open]);
+  }, [messages, open, inline]);
 
   // Envoi message
   const sendMessage = async () => {
     const message = text.trim();
-    if (!message || sending) return;
+    if (!message || sendingRef.current) return;
     if (!inDemo && chatBlocked) { setChatError("Ton accès à l’écriture dans le chat est bloqué par l’administrateur."); return; }
     if (message.length > 500) {
       setChatError("Message trop long (500 caractères maximum).");
       return;
     }
+    sendingRef.current=true;
     setSending(true);
-    setChatError("");
+    setSendError("");setChatError("");
     try {
+      if (groupRequest) {
+        const result=await groupRequest({text:message});
+        if(result.accepted!==true)throw Error("Envoi non confirmé.");
+        readVersion.current++;
+        setText(current=>current===message||current.trim()===message?"":current);
+        try{
+          const data=await groupRequest();applyChat(data);
+        }catch(e){setChatError("Message envoyé. Actualisation en attente.");}
+        return;
+      }
+      if (inDemo && onDemoSend) { await onDemoSend(message);setText("");return; }
+      if (inDemo) {setText("");return;}
       if (!inDemo) {
         const restriction = await get(ref(database, `rooms/miss2027/players/${user.pseudo}/chatBlocked`));
         if (restriction.val() === true) { setChatBlocked(true); throw new Error("Accès à l’écriture bloqué par l’administrateur."); }
@@ -102,16 +194,20 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
       });
       setText("");
     } catch (error) {
-      setChatError("Message non envoyé : " + (error?.code || error?.message));
+      setSendError("Envoi non confirmé : " + (error?.message || error?.code));
     } finally {
-      setSending(false);
+      sendingRef.current=false;setSending(false);
     }
   };
 
-  return (
+  const content=(
     <>
+      {!inline&&!inDemo&&voteReminder&&voteReminder.id!==dismissedReminder&&<div role="alert" style={{position:"fixed",top:"max(85px, env(safe-area-inset-top))",left:"50%",transform:"translateX(-50%)",width:"min(340px, calc(100vw - 24px))",boxSizing:"border-box",zIndex:2147483647,background:"#5c3f13",border:"2px solid #ffd778",borderRadius:12,padding:12,color:"#fff",boxShadow:"0 4px 20px #0008",display:"flex",alignItems:"center",gap:8}}>
+        <div style={{flex:1}}><b style={{color:"#ffe3aa"}}>Rappel de la régie</b><div>{voteReminder.text}</div></div>
+        <button type="button" aria-label="Fermer le rappel" onClick={()=>setDismissedReminder(voteReminder.id)} style={{width:32,minWidth:32,minHeight:32,padding:0,margin:0,background:"#735021",color:"#fff",boxShadow:"none"}}>✕</button>
+      </div>}
       {/* Bulle flottante */}
-      <div
+      {!inline&&!hideBubble&&<div
         style={{
           position: "fixed",
           bottom: 20,
@@ -151,29 +247,37 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
             {unread}
           </span>
         )}
-      </div>
+      </div>}
+
+      {/* Voile derrière le chat flottant, sans affecter le chat intégré de la régie. */}
+      {open&&!inline&&<div aria-hidden="true" style={{position:"fixed",inset:0,zIndex:2147483646,background:"rgba(0,0,0,0.80)",touchAction:"none"}}/>}
 
       {/* Fenêtre popup */}
       {open && (
         <div
+          className={groupChatStyle&&!inline?"mg-chat-window":undefined}
           style={{
-            position: "fixed",
-            bottom: 90,
-            right: 20,
-            width: 260,
-            height: 330,
+            position: inline?"relative":"fixed",
+            bottom: inline?undefined:90,
+            right: inline?undefined:20,
+            width: inline?"100%":"min(340px, calc(100vw - 32px))",
+            height: inline?320:headerExtra?"min(540px, 72dvh)":"min(400px, 55dvh)",
+            marginTop:inline?12:0,
+            border:inline?"1px solid #395783":undefined,
             background: "rgba(10,10,20,0.95)",
             borderRadius: 12,
             boxShadow: "0 4px 14px rgba(0,0,0,0.4)",
-            zIndex: 2147483647,
+            zIndex: inline?undefined:2147483647,
             display: "flex",
             flexDirection: "column",
             overflow: "hidden",
             animation: "slideUp 0.3s ease-out",
           }}
         >
+          {headerExtra}
           {/* Header */}
           <div
+            className={groupChatStyle&&!inline?"mg-chat-heading":undefined}
             style={{
               padding: 10,
               background: "rgba(255,255,255,0.1)",
@@ -182,13 +286,18 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
               fontWeight: "bold",
             }}
           >
-            💬 Chat Miss2027{inDemo ? " · Démo" : ""}
+            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
+              <span style={{flex:1,minWidth:0,overflowWrap:"anywhere"}}>{groupChatStyle&&!inline?<>Conversation {groupName?.startsWith("Salle publique")?"de la salle":"du groupe"} <strong>{groupName?.startsWith("Salle publique")?groupName.replace(/^Salle publique\s*/,""):groupName}</strong></>:<>💬 {groupName || "Chat Miss2027"}{inDemo ? " · Démo" : ""}</>}</span>
+              {groupRequest&&!inDemo&&<button type="button" className={groupChatStyle&&!inline?"mg-chat-report":undefined} onClick={()=>void reportRoom()} disabled={!!reportBusy} title="Alerter la régie d’un comportement inadapté dans le chat" style={{width:"auto",minWidth:0,minHeight:30,flex:"0 0 auto",margin:0,padding:"5px 8px",fontSize:11,whiteSpace:"nowrap",borderRadius:6,background:"#9a273c",border:"1px solid #ff8793",color:"#fff",boxShadow:"none"}}>{reportBusy==="room"?"…":"⚠ Alerter"}</button>}
+            </div>
           </div>
 
           {/* Messages */}
-          <div
+          <div ref={messagesScrollRef}
+            className={groupChatStyle&&!inline?"mg-chat-messages":undefined}
             style={{
               flex: 1,
+              minHeight: 0,
               overflowY: "auto",
               padding: 10,
               display: "flex",
@@ -196,13 +305,15 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
               gap: 8,
             }}
           >
+            {inline&&!visibleMessages.length&&!chatError&&<p style={{margin:"auto",color:"#abc1de",fontSize:13}}>Aucun message pour le moment.</p>}
             {visibleMessages.map((m, i) => {
-              const isMe = !isAdminMessage(m) && m.author === user.pseudo;
-              const isAdmin = isAdminMessage(m);
+              const isAdmin = groupRequest ? m.admin === true : isAdminMessage(m);
+              const isMe = !isAdmin && (groupRequest ? m.uid === user.uid : m.author === user.pseudo);
 
               return (
                 <div
-                  key={i}
+                  key={m.id || i}
+                  className={groupChatStyle&&!inline?"mg-chat-message "+(isMe?"is-mine":isAdmin?"is-admin":"is-other"):undefined}
                   style={{
                     alignSelf: isMe ? "flex-end" : "flex-start",
 
@@ -233,10 +344,13 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
             <div ref={messagesEndRef}></div>
           </div>
 
+          {reportNotice&&<p role="status" style={{color:"#ffd699",padding:6,margin:0,fontSize:12}}>{reportNotice}</p>}
+          {sendError&&<p role="alert" style={{color:"#ffb3b3",padding:8,margin:0,fontSize:12}}>{sendError}</p>}
           {chatError && <p role="alert" style={{ color: "#ffb3b3", padding: 8, margin: 0, fontSize: 12 }}>{chatError}</p>}
           {chatBlocked && !inDemo && <p role="status" style={{color:"#ffd699",fontWeight:700,padding:"9px",margin:0,textAlign:"center"}}>🔇 Ton accès à l’écriture dans le chat a été bloqué par l’administrateur.</p>}
           {/* Input */}
           <div
+            className={groupChatStyle&&!inline?"mg-chat-compose":undefined}
             style={{
               display: "flex",
               padding: 8,
@@ -246,11 +360,15 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
             <input
               value={text}
               onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && sendMessage()}
-              placeholder={chatBlocked && !inDemo ? "Écriture bloquée" : "Écrire…"}
+              onKeyDown={(e) => {if(e.key==="Enter"&&!e.nativeEvent.isComposing){e.preventDefault();void sendMessage();}}}
+              aria-label="Message à envoyer"
+              placeholder={chatBlocked && !inDemo ? "Écriture bloquée" : groupChatStyle?"Écrire un message…":"Écrire…"}
               disabled={chatBlocked && !inDemo}
               style={{
-                flex: 1,
+                flex: "1 1 0",
+                minWidth: 0,
+                width: 0,
+                fontSize: 16,
                 borderRadius: 6,
                 padding: 6,
                 border: "none",
@@ -258,10 +376,18 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
               }}
             />
             <button
+              type="button"
+              aria-label="Envoyer le message"
               onClick={sendMessage}
-              disabled={sending || (chatBlocked && !inDemo)}
+              disabled={sending || !text.trim() || (chatBlocked && !inDemo)}
               style={{
                 marginLeft: 6,
+                marginTop: 0,
+                width: 44,
+                minWidth: 44,
+                minHeight: 44,
+                flex: "0 0 44px",
+                boxShadow: "none",
                 background: "#ff4da6",
                 color: "white",
                 border: "none",
@@ -271,7 +397,7 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
                 cursor: "pointer",
               }}
             >
-              ➤
+              {sending?"…":"➤"}
             </button>
           </div>
         </div>
@@ -294,4 +420,14 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
       </style>
     </>
   );
+  return inline?<>{reports.length>0&&<section style={{marginTop:12,border:"1px solid #ff8793",borderRadius:10,padding:10,background:"#42192a"}}>
+    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}>
+      <strong style={{color:"#ffc0ca"}}>⚠ {reports.length} alerte{reports.length>1?"s":""} à traiter · {groupName}</strong>
+      <button type="button" disabled={!!reportBusy} onClick={()=>void clearRoomAlerts()} style={{width:"auto",minWidth:0,background:"#176849",fontSize:12,minHeight:32,padding:"5px 9px",boxShadow:"none"}}>{reportBusy==="clear"?"Effacement…":"Effacer l’alerte"}</button>
+    </div>
+    {reports.map(r=><div key={r.messageId} style={{marginTop:8,padding:8,borderRadius:8,background:"#152849",overflowWrap:"anywhere"}}>
+      <b>{r.roomReport?"Conversation signalée":r.author} · {r.count} signalement{r.count>1?"s":""}</b>
+      {r.roomReport?<details style={{margin:"6px 0"}}><summary>Contexte au moment de l’alerte</summary>{(Array.isArray(r.context)?r.context:Object.values(r.context||{})).map((m,i)=><p key={i} style={{margin:"4px 0",whiteSpace:"pre-wrap",fontSize:12}}><b>{m.author} :</b> {m.text}</p>)}{!r.context&&<p>Aucun message public enregistré.</p>}</details>:<p style={{margin:"5px 0",whiteSpace:"pre-wrap"}}>{r.text}</p>}
+    </div>)}
+  </section>}{content}</>:createPortal(content,document.body);
 }

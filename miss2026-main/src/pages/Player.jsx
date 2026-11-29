@@ -1,24 +1,22 @@
 // src/pages/Player.jsx
 
-import React, { useContext, useState, useEffect } from "react";
+import React, { useContext, useState, useEffect, useLayoutEffect, useRef } from "react";
+import {createPortal} from "react-dom";
+import "./VoteBanner.css";
 import { AppContext } from "../context/AppContext";
 import { useNavigate } from "react-router-dom";
 
 import Leaderboard from "../components/Leaderboard";
 import ChatBubble from "../components/ChatBubble";
+import RulesToggle from "../components/RulesToggle";
 import SelectionBubble from "../components/SelectionBubble";
 import { CANDIDATES } from "../data/candidates";
+import {playerSessionKey} from "../testPlayerSession.mjs";
+import BackNav from "../components/BackNav";
+import {draftKeys,readSaved,writeSaved,sanitizeDraft} from "../sessionRecovery.mjs";
+const draftStorage=()=>{const stores=[];try{stores.push(window.localStorage);}catch{}try{stores.push(window.sessionStorage);}catch{}return stores;};
 
-// Animation bannière votes ouverts
-const votePulseKeyframes = `
-@keyframes votePulse {
-  0% { transform: scale(1); box-shadow: 0 0 10px rgba(0,255,120,0.6); }
-  50% { transform: scale(1.03); box-shadow: 0 0 20px rgba(0,255,180,0.9); }
-  100% { transform: scale(1); box-shadow: 0 0 10px rgba(0,255,120,0.6); }
-}
-`;
-
-export default function Player({ user, setUser }) {
+export default function Player({ user, setUser, demo = false, demoDraftStores = [], onVoteComplete, onDemoExit, onReturnToGroups, demoHeader = null }) {
   const {
     tour,
     votesOpen,
@@ -27,16 +25,20 @@ export default function Player({ user, setUser }) {
     updateFirstRoundWithFavorite,
     players,
     gameId,
+    groupTrend,
   } = useContext(AppContext);
 
   const navigate = useNavigate();
+  const goWaiting=()=>demo?onVoteComplete?.():navigate("/waiting");
+  const getDraftStorage=()=>demo?demoDraftStores:draftStorage();
 
   // ⭐⭐⭐ DÉCONNEXION TOTALE ⭐⭐⭐
   const handleLogout = async () => {
+    if(demo){onDemoExit?.();return;}
     if (!window.confirm("Voulez-vous vraiment vous déconnecter ?")) return;
 
     // Keep anonymous Firebase identity so this browser can reclaim the pseudo.
-    sessionStorage.removeItem("miss_user");
+    try{sessionStorage.setItem(playerSessionKey("miss_manual_exit"),user.uid);sessionStorage.removeItem(playerSessionKey("miss_user"));}catch{}
     setUser(null);
     navigate("/login", { replace: true });
   };
@@ -49,14 +51,26 @@ export default function Player({ user, setUser }) {
   const [favorite, setFavorite] = useState(null);
   const [ranking, setRanking] = useState({});
   const [showVoteBanner, setShowVoteBanner] = useState(true);
+  const bannerRef=useRef(null);
+  const [bannerHeight,setBannerHeight]=useState(0);
+  const bannerVisible=!votesOpen||showVoteBanner;
+  const [showVoteRules,setShowVoteRules]=useState(false);
   const [votePending, setVotePending] = useState(false);
   const [voteFeedback, setVoteFeedback] = useState("");
   const [loadedDraftKey, setLoadedDraftKey] = useState(null);
 
-  // Bannière votes ouverts réapparait à chaque tour
-  useEffect(() => {
-    setShowVoteBanner(true);
-  }, [tour]);
+  // Réarmer à chaque fermeture/réouverture et à chaque nouveau tour.
+  useLayoutEffect(() => {setShowVoteBanner(true);}, [votesOpen,tour,gameId]);
+  useEffect(() => {setShowVoteRules(false);}, [tour]);
+  useLayoutEffect(()=>{
+    const el=bannerRef.current;
+    if(!el){setBannerHeight(0);return;}
+    const measure=()=>setBannerHeight(Math.ceil(el.getBoundingClientRect().height));
+    measure();
+    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(measure):null;
+    observer?.observe(el);window.addEventListener("resize",measure);
+    return()=>{observer?.disconnect();window.removeEventListener("resize",measure);};
+  },[bannerVisible,votesOpen,tour]);
 
 
   const playerData = players[user.pseudo] || {};
@@ -82,45 +96,23 @@ export default function Player({ user, setUser }) {
 
   // Si déjà voté, aller en attente
   useEffect(() => {
-    if (hasVotedThisTour) navigate("/waiting");
-  }, [hasVotedThisTour, navigate]);
+    if (hasVotedThisTour&&!demo) navigate("/waiting");
+  }, [hasVotedThisTour, navigate,demo]);
 
   // Brouillons propres à cette partie, au joueur et au tour.
-  const draftKey = `miss2027_${gameId}_${tour === 3 ? "ranking" : "selection"}_tour${tour}_${user.pseudo}`;
-  const favoriteKey = `miss2027_${gameId}_favorite_tour1_${user.pseudo}`;
+  const {draft:draftKey,favorite:favoriteKey}=draftKeys(gameId,tour,user.uid);
 
   // Charger le brouillon avant d'autoriser sa sauvegarde :
   // évite d'écraser des choix existants par l'état React initial vide.
   useEffect(() => {
     if (hasVotedThisTour || !gameId || gameId === "loading") return;
     setLoadedDraftKey(null);
-    const readDraft = (key, fallback) => {
-      try {
-        const raw = localStorage.getItem(key);
-        return raw === null ? fallback : JSON.parse(raw);
-      } catch (error) {
-        console.warn("Brouillon local illisible :", error);
-        return fallback;
-      }
-    };
-
-    if (tour === 3) {
-      const legacy = `miss2027_ranking_tour3_${user.pseudo}`;
-      const saved = readDraft(draftKey, readDraft(legacy, {}));
-      setRanking(saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {});
-    } else {
-      const legacy = `miss2027_selection_tour${tour}_${user.pseudo}`;
-      const saved = readDraft(draftKey, readDraft(legacy, []));
-      const eligible = new Set(candidateIds);
-      const valid = Array.isArray(saved)
-        ? [...new Set(saved.map(Number))].filter(id => eligible.has(id)).slice(0, maxSelect)
-        : [];
-      setSelection(valid);
-      if (tour === 1) {
-        const rawFavorite = localStorage.getItem(favoriteKey);
-        const picked = rawFavorite === null ? null : Number(rawFavorite);
-        setFavorite(picked !== null && valid.includes(picked) ? picked : null);
-      }
+    const storage=getDraftStorage();
+    const saved=sanitizeDraft(readSaved(storage,draftKey,tour===3?{}:[]),tour,candidateIds);
+    if(tour===3)setRanking(saved);
+    else{
+      setSelection(saved);
+      if(tour===1){const picked=readSaved(storage,favoriteKey,null);setFavorite(saved.includes(picked)?picked:null);}
     }
     setLoadedDraftKey(draftKey);
   }, [draftKey, favoriteKey, tour, hasVotedThisTour, gameId, user.pseudo]);
@@ -129,31 +121,28 @@ export default function Player({ user, setUser }) {
   // avec EXACTEMENT les mêmes clés que celles utilisées au chargement.
   useEffect(() => {
     if (hasVotedThisTour || loadedDraftKey !== draftKey) return;
-    if (tour === 3) localStorage.setItem(draftKey, JSON.stringify(ranking));
-    else localStorage.setItem(draftKey, JSON.stringify(selection));
+    writeSaved(getDraftStorage(),draftKey,tour===3?ranking:selection);
   }, [draftKey, loadedDraftKey, hasVotedThisTour, tour, selection, ranking]);
 
   useEffect(() => {
     if (tour !== 1 || hasVotedThisTour || loadedDraftKey !== draftKey) return;
-    if (favorite === null) localStorage.removeItem(favoriteKey);
-    else localStorage.setItem(favoriteKey, String(favorite));
+    writeSaved(getDraftStorage(),favoriteKey,favorite);
   }, [tour, hasVotedThisTour, loadedDraftKey, draftKey, favoriteKey, favorite]);
 
   // Sélection pour tour 1 & 2
   const handleClickMiss = (id) => {
-    if (!votesOpen || hasVotedThisTour || tour === 3) return;
-    if (selection.includes(id)) {
-      setSelection(selection.filter((x) => x !== id));
-      if (tour === 1 && favorite === id) setFavorite(null);
-    }
-    else if (selection.length < maxSelect)
-      setSelection([...selection, id]);
+    if (!votesOpen || hasVotedThisTour || tour === 3 || loadedDraftKey!==draftKey) return;
+    const next=selection.includes(id)?selection.filter(x=>x!==id):selection.length<maxSelect?[...selection,id]:selection;
+    writeSaved(getDraftStorage(),draftKey,next);
+    setSelection(next);
+    if(tour===1&&favorite!==null&&!next.includes(favorite)){writeSaved(getDraftStorage(),favoriteKey,null);setFavorite(null);}
   };
 
   const handleFavorite = (event, id) => {
     event.stopPropagation();
     if (tour !== 1 || !votesOpen || hasVotedThisTour || votePending || !selection.includes(id)) return;
-    setFavorite(current => current === id ? null : id);
+    if(loadedDraftKey!==draftKey)return;
+    const next=favorite===id?null:id;writeSaved(getDraftStorage(),favoriteKey,next);setFavorite(next);
     setVoteFeedback("");
   };
 
@@ -162,7 +151,7 @@ export default function Player({ user, setUser }) {
 
   // Validation du vote
   const handleValidate = async () => {
-    if (votePending) return;
+    if (votePending || loadedDraftKey!==draftKey) return;
     if (!votesOpen) { setVoteFeedback("Les votes ne sont pas ouverts."); return; }
 
     if (tour === 1 || tour === 2) {
@@ -184,7 +173,7 @@ export default function Player({ user, setUser }) {
         if (tour === 1) await updateFirstRoundWithFavorite(user.pseudo, selection, favorite);
         else await updatePlayerVote(user.pseudo, tour, selection);
         setVoteFeedback("Vote enregistré !");
-        navigate("/waiting");
+        goWaiting();
       } catch (error) {
         console.error("Échec enregistrement du vote :", error);
         setVoteFeedback(`Vote non enregistré (${error?.code || "erreur inconnue"}) : ${error?.message || "Réessaie ou contacte l’administrateur."}`);
@@ -215,13 +204,14 @@ export default function Player({ user, setUser }) {
       if (entry) ordered.push(Number(entry[0]));
     }
 
+    setVotePending(true);
     try {
       await updatePlayerVote(user.pseudo, 3, ordered);
-      navigate("/waiting");
+      goWaiting();
     } catch (error) {
       console.error("Échec enregistrement du vote :", error);
         alert(`Vote non enregistré (${error?.code || "erreur inconnue"}). ${error?.message || "Réessaie ou contacte l’administrateur."}`);
-    }
+    }finally{setVotePending(false);}
   };
 
   // Couleurs des choix du joueur, indépendamment des résultats officiels.
@@ -270,74 +260,26 @@ export default function Player({ user, setUser }) {
 
   return (
     <div className="tv-page tv-vote-page tv-show-v3">
-      <style>{votePulseKeyframes}</style>
-
-      {/* ⭐ Bannière votes ouverts */}
-      {votesOpen && showVoteBanner && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            background: "linear-gradient(135deg, #0f0, #32cd32)",
-            color: "#003300",
-            fontWeight: "bold",
-            padding: "15px 20px",
-            textAlign: "center",
-            fontSize: 18,
-            zIndex: 9999,
-            animation: "votePulse 2s infinite",
-          }}
-        >
-          📢 <b>Les votes sont ouverts !!!</b>
-          <br />
-          Le temps limite est le même qu'à la télé.
-          <br />
-          <button
-            onClick={() => setShowVoteBanner(false)}
-            style={{
-              marginTop: 10,
-              background: "white",
-              color: "green",
-              border: "none",
-              padding: "6px 14px",
-              borderRadius: 8,
-              cursor: "pointer",
-              fontWeight: "bold",
-            }}
-          >
-            J’ai compris
-          </button>
-        </div>
-      )}
-
-      <header className="tv-show-header"><span className="tv-kicker">✦ MISS FRANCE 2027 · LE GRAND SHOW ✦</span><span className="tv-live-pill">● PRONOSTICS EN DIRECT</span><h1>À VOUS DE JOUER</h1><p>Bienvenue <strong>{user.pseudo}</strong></p><div className="tv-tour-tag">{subtitle}</div></header>
-
-      {/* ⭐ Bannière votes fermés */}
-      {!votesOpen && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            zIndex: 9999,
-            padding: "15px 20px",
-            background: "linear-gradient(135deg, #d60013, #fc2445)",
-            color: "white",
-            textAlign: "center",
-            fontWeight: "bold",
-            fontSize: 18,
-            boxShadow: "0 0 22px rgba(255,30,65,0.75)",
-          }}
-        >
-          <div>LES VOTES SONT FERMÉS</div>
-          <div style={{ fontSize: 15, marginTop: 4 }}>
-            Patientez que Ludo ouvre les votes.
+      {bannerVisible&&createPortal(<div key={votesOpen?"open":"closed"} ref={bannerRef} className={"miss-vote-banner-wrap "+(votesOpen?"is-open":"is-closed")}>
+        {votesOpen?<div className="miss-vote-banner miss-vote-banner-open" role="status" aria-live="polite">
+          <div className="miss-vote-banner-row">
+            <span className="miss-vote-banner-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4 4L19 6"/></svg></span>
+            <div className="miss-vote-banner-copy"><span className="miss-vote-banner-live">● EN DIRECT</span><strong>Les votes sont ouverts !</strong></div>
           </div>
-        </div>
-      )}
+          <p>{demo?"Dans la démo, prends le temps de faire tes choix.":"Le temps limite est le même qu'à la télé."}</p>
+          <button type="button" onClick={()=>setShowVoteBanner(false)}>J’ai compris</button>
+        </div>:<div className="miss-vote-banner miss-vote-banner-closed" role="status" aria-live="polite">
+          <div className="miss-vote-banner-row">
+            <span className="miss-vote-banner-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V6a4 4 0 0 1 8 0v4M12 14v3"/></svg></span>
+            <div className="miss-vote-banner-copy"><strong>VOTES FERMÉS</strong><span>Patientez encore un instant…</span></div>
+          </div>
+        </div>}
+      </div>,document.body)}
+      {bannerVisible&&<div aria-hidden="true" style={{height:"env(safe-area-inset-top, 0px)"}}/>}
+      {bannerVisible&&<div aria-hidden="true" style={{height:bannerHeight+8}}/>}
+      {!demo&&onReturnToGroups&&<BackNav label="Retour à mes groupes" onBack={onReturnToGroups} disabled={votePending} embedded/>}
+      {demoHeader}
+      <header className="tv-show-header"><span className="tv-kicker">✦ MISS FRANCE 2027 · LE GRAND SHOW ✦</span><h1>À VOUS DE JOUER</h1><p><strong>{user.pseudo}</strong></p><div className="tv-tour-tag">{subtitle}</div></header>
 
       {/* ⭐ Légende */}
       <div
@@ -351,20 +293,20 @@ export default function Player({ user, setUser }) {
         }}
       >
         {tour === 1 && (
-          <section aria-label="Comment voter au premier tour" style={{
+          <div style={{marginBottom:16}}>
+            <RulesToggle compact open={showVoteRules} controls="player-vote-rules" onToggle={()=>setShowVoteRules(open=>!open)}>Tour 1 · Comment voter ?</RulesToggle>
+          {showVoteRules&&<section id="player-vote-rules" aria-label="Comment voter au premier tour" style={{
             border: "1px solid #d57eb9",
             borderRadius: 16,
             padding: "15px 12px",
-            marginBottom: 16,
+            marginTop: 10,
+            marginBottom: 0,
             background: "linear-gradient(145deg, rgba(69,25,75,.85), rgba(30,15,49,.93))",
             boxShadow: "0 3px 18px rgba(171,56,131,.2)"
           }}>
-            <h3 style={{margin:"0 0 14px",fontFamily:"Georgia,serif",fontSize:"clamp(18px,5vw,23px)",lineHeight:1.25,color:"#ffe3aa",textAlign:"center"}}>
-              ✦ TOUR 1 · COMMENT VOTER ? ✦
-            </h3>
             {[
               {number:"1", symbol:"♛", title:"Sélectionne 12 Miss.", description:""},
-              {number:"2", symbol:"♡", title:"Choisis 1 coup de cœur parmi tes 12.", description:"Touche le petit cœur en haut à droite de sa photo."},
+              {number:"2", symbol:"♡", title:"Choisis 1 coup de cœur parmi tes 12.", description:""},
               {number:"3", symbol:"✓", title:"Valide ton vote.", description:""}
             ].map(item => (
               <div key={item.number} style={{
@@ -385,14 +327,13 @@ export default function Player({ user, setUser }) {
               borderRadius:12,padding:"11px",marginTop:12,color:"#ffe4a9",
               fontSize:14,lineHeight:1.45,textAlign:"center",fontWeight:700
             }}>❤️ +20 points bonus si ton coup de cœur devient Miss France 2027.</div>
-            <div aria-live="polite" style={{marginTop:10,fontSize:13,color:"#ffd3e5",textAlign:"center",fontWeight:700}}>
-              {favorite && selection.includes(favorite)
-                ? `❤️ Ton coup de cœur : ${CANDIDATES.find(c => c.id === favorite)?.label || "Miss choisie"}`
-                : "♡ Un seul coup de cœur possible"}
-            </div>
-          </section>
+            {favorite && selection.includes(favorite) && <div aria-live="polite" style={{marginTop:10,fontSize:13,color:"#ffd3e5",textAlign:"center",fontWeight:700}}>
+              ❤️ Ton coup de cœur : {CANDIDATES.find(c => c.id === favorite)?.label || "Miss choisie"}
+            </div>}
+          </section>}
+          </div>
         )}
-        <h3>◈ LE CODE COULEUR DU JEU</h3>
+
 
         <LegendItem colorClass="border-green" text={tour === 1 ? "Sélection des 12 Miss" : tour === 2 ? "Sélection des 5 Miss" : "Classement des 5 finalistes"} />
         {tour === 2 && <LegendItem colorClass="border-blue" text="Vous aviez déjà sélectionné cette Miss au premier tour." />}
@@ -403,7 +344,7 @@ export default function Player({ user, setUser }) {
         <LegendItem colorClass="border-grey" text="Jamais sélectionnée" />
       </div>
 
-      <div className="tv-section-heading"><span>✦ LE CASTING · LES CANDIDATES</span><strong>{tour === 1 ? `${selection.length} / 12` : tour === 2 ? `${selection.length} / 5` : "CLASSEMENT FINAL"}</strong></div>
+      <div className="tv-section-heading" style={{justifyContent:"flex-end"}}><strong>{tour === 1 ? `${selection.length} / 12` : tour === 2 ? `${selection.length} / 5` : "CLASSEMENT FINAL"}</strong></div>
       {/* ⭐ Tours 1 & 2 */}
       {tour !== 3 && (
         <div className="grid">
@@ -486,16 +427,11 @@ export default function Player({ user, setUser }) {
                 value={ranking[miss.id] || ""}
                 onChange={(e) => {
                   const newRank = Number(e.target.value);
-                  setRanking((prev) => {
-                    const updated = { ...prev };
-
-                    Object.keys(updated).forEach((mid) => {
-                      if (updated[mid] === newRank) delete updated[mid];
-                    });
-
-                    updated[miss.id] = newRank;
-                    return updated;
-                  });
+                  if(loadedDraftKey!==draftKey)return;
+                  const updated={...ranking};
+                  for(const mid of Object.keys(updated))if(updated[mid]===newRank||Number(mid)===miss.id)delete updated[mid];
+                  if(newRank>=1&&newRank<=5)updated[miss.id]=newRank;
+                  writeSaved(getDraftStorage(),draftKey,updated);setRanking(updated);
                 }}
                 disabled={!votesOpen || hasVotedThisTour}
                 style={{
@@ -534,8 +470,8 @@ export default function Player({ user, setUser }) {
         {voteFeedback && <p role="status" aria-live="polite" style={{ color: "#ffe4a0", padding: "8px", fontWeight: 700 }}>{voteFeedback}</p>}
       </div>
 
-      <Leaderboard />
-      <ChatBubble user={user} />
+      {!user.groupId&&<Leaderboard />}
+      {!user.groupId&&<ChatBubble user={user} />}
 
       {/* ⭐⭐ Bulle bleue sélection ⭐⭐ */}
       <SelectionBubble user={user} tour={tour} selection={selection} />
@@ -555,7 +491,7 @@ export default function Player({ user, setUser }) {
             cursor: "pointer",
           }}
         >
-          ⛔ Déconnexion
+          {demo?"Quitter la démo":"⛔ Déconnexion"}
         </button>
       </div>
     </div>

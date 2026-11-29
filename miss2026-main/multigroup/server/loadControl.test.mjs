@@ -21,7 +21,7 @@ test("failed reads never become stale cache; in-flight old data cannot repopulat
 test("1000 concurrent ballots persist once in bounded batches, without lost votes",async()=>{
  const membership={},groups={},players={};
  for(let i=0;i<1000;i++){const uid="u"+i,g="g"+Math.floor(i/30);membership[uid]=g;groups[g]??={name:g,members:{}};groups[g].members[uid]={pseudo:uid};players[uid]={groupId:g};}
- let root={rooms:{miss2027:{gameId:"g",tour:1,votesOpen:true}},events:{miss2027:{registration:{groups,membership},players}}},etag=0,writes=0;
+ let root={rooms:{miss2027:{gameId:"g",tour:1,connectionsOpen:true,votesOpen:true}},events:{miss2027:{registration:{groups,membership},players}}},etag=0,writes=0;
  const q=createVoteQueue(operation=>conditionalWrite({operation,read:async()=>({state:root,etag:String(etag)}),write:async(next,match)=>{assert.equal(match,String(etag));root=next;etag++;writes++;return {ok:true,state:root};}}),{windowMs:0,maxBatch:64});
  const ballot=uid=>r=>castVote(r,{uid,gameId:"g",tour:1,selection:Array.from({length:12},(_,i)=>i+1),favorite:1,now:1});
  const out=await Promise.all(Object.keys(membership).map(uid=>q.enqueue(ballot(uid))));

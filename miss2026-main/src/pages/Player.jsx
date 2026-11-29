@@ -276,7 +276,8 @@ export default function Player({ user, setUser, demo = false, demoDraftStores = 
         </div>}
       </div>,document.body)}
       {bannerVisible&&<div aria-hidden="true" style={{height:"env(safe-area-inset-top, 0px)"}}/>}
-      {!demo&&onReturnToGroups?<BackNav label="Retour à mes groupes" onBack={onReturnToGroups} disabled={votePending} topOffset={bannerVisible?bannerHeight+8:0}/>:bannerVisible?<div aria-hidden="true" style={{height:bannerHeight+8}}/>:null}
+      {bannerVisible&&<div aria-hidden="true" style={{height:bannerHeight+8}}/>}
+      {!demo&&onReturnToGroups&&<BackNav label="Retour à mes groupes" onBack={onReturnToGroups} disabled={votePending} embedded/>}
       {demoHeader}
       <header className="tv-show-header"><span className="tv-kicker">✦ MISS FRANCE 2027 · LE GRAND SHOW ✦</span><h1>À VOUS DE JOUER</h1><p><strong>{user.pseudo}</strong></p><div className="tv-tour-tag">{subtitle}</div></header>
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {TEST_ORIGIN,testPlayerAppName,testPlayerUrl,adminSessionUrl,isAdminSession,sessionAppName,ADMIN_APP_NAME,authorizedAdmin} from "../../src/testPlayerSession.mjs";
+import {TEST_ORIGIN,testPlayerAppName,testPlayerUrl,testPlayerUrls,adminSessionUrl,isAdminSession,sessionAppName,ADMIN_APP_NAME,authorizedAdmin} from "../../src/testPlayerSession.mjs";
 const a="11111111-1111-4111-8111-111111111111",b="22222222-2222-4222-8222-222222222222";
 test("normal player keeps default Firebase app; simulated URLs use separate persistent namespaces",()=>{
  const first=testPlayerUrl(TEST_ORIGIN,a),second=testPlayerUrl(first,b);
@@ -37,4 +37,17 @@ test("admin recovery never accepts player, anonymous or custom-token identity",(
  assert.equal(authorizedAdmin({uid:"a",isAnonymous:true},"a","google.com"),false);
  assert.equal(authorizedAdmin({uid:"a",isAnonymous:false},"a","custom"),false);
  assert.equal(authorizedAdmin(null,"a","google.com"),false);
+});
+
+test("batch launcher generates eight or fifteen separate persistent player namespaces only on test origin",()=>{
+ for(const count of [8,15]){
+  let i=0;const makeId=()=>`00000000-0000-4000-8000-${String(++i).padStart(12,"0")}`;
+  const urls=testPlayerUrls(adminSessionUrl(TEST_ORIGIN),count,makeId);
+  assert.equal(urls.length,count);
+  assert.equal(new Set(urls.map(sessionAppName)).size,count);
+  assert.ok(urls.every(url=>sessionAppName(url).startsWith("test-player-")&&new URL(url).hash==="#/login"));
+ }
+ assert.deepEqual(testPlayerUrls("https://miss2027.onrender.com",8,()=>a),[]);
+ assert.deepEqual(testPlayerUrls(TEST_ORIGIN,100,()=>a),[]);
+ assert.deepEqual(testPlayerUrls(TEST_ORIGIN,8,()=>a),[]);
 });

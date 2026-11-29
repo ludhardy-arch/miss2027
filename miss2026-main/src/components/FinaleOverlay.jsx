@@ -99,7 +99,7 @@ export default function FinalShow({ players, adminSelections, isAdmin, frozenRan
       <div className="finalshow-spotlights" aria-hidden="true"><i /><i /><i /><i /></div>
       <div className="finalshow-broadcast-label" aria-hidden="true">✦ LE GRAND SHOW ✦</div>
       <div className="finalshow-stage" aria-hidden="true"><div className="finalshow-stage-ring" /></div>
-      {onReturn&&<div className="finalshow-return"><BackNav label="Retour à mes résultats" onBack={onReturn} embedded/></div>}
+      {onReturn&&scene==="results"&&<div className="finalshow-return"><BackNav label="Retour à mes résultats" onBack={onReturn} embedded/></div>}
       <header className="finalshow-header">
         <img className="finalshow-header-crown" src="/images/couronne-prestige.svg" alt="" aria-hidden="true" />
         <div style={{ ...smallCap, fontSize: 14, letterSpacing: ".14em" }}>MISS FRANCE <span style={gold}>2027</span></div>

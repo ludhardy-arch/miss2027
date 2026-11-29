@@ -46,6 +46,9 @@ export default function Login({ setUser }) {
   const [entryMode, setEntryMode] = useState("home");
   const [groupQuery, setGroupQuery] = useState("");
   const [groupResults, setGroupResults] = useState(null);
+  const [groupSearching,setGroupSearching]=useState(false);
+  const [searchMembershipReady,setSearchMembershipReady]=useState(false);
+  const [searchRetry,setSearchRetry]=useState(0);
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [groupPassword, setGroupPassword] = useState("");
   const [joinedGroup, setJoinedGroup] = useState(null);
@@ -165,6 +168,7 @@ export default function Login({ setUser }) {
   }
   useEffect(()=>{setLobbyGroups([]);setJoinedGroup(null);setOwnerGroup(null);setRecoverableGroup(null);setMultiReady(false);setAdditionalFlow(false);},[firebaseIdentity]);
   const searchGeneration=useRef(0);
+  const intentionalEntry=useRef(false);
   useEffect(()=>{searchGeneration.current++;setGroupResults(null);setSelectedGroup(null);},[gameId]);
   useEffect(()=>{
     if(!firebaseIdentity||firebaseIdentity===import.meta.env.VITE_ADMIN_UID||invitation||restoredIdentity.current===firebaseIdentity)return;
@@ -172,7 +176,7 @@ export default function Login({ setUser }) {
     groupRequest("/groups/me").then(async result=>{
       if(!active)return;
       if(result.removed){restoredIdentity.current=firebaseIdentity;setError("La régie a retiré ton inscription du concours.");return;}
-      showLobby(result);
+      if(intentionalEntry.current){applyLobby(result);restoredIdentity.current=firebaseIdentity;}else showLobby(result);
     }).catch(e=>{if(active)setError(e.message);});
     return()=>{active=false;};
   },[firebaseIdentity,invitation]);
@@ -289,7 +293,7 @@ export default function Login({ setUser }) {
 
   // No fallback to legacy pseudo-based entry before V2 group assignment exists.
   function openEntry(mode) {
-    setError(""); setEntryMode(mode);
+    intentionalEntry.current=true;setError(""); setEntryMode(mode);
   }
   function backToHome() {
     setError(""); setEntryMode(additionalFlow||invitation&&knownPseudo||["creator-confirm","creator-dashboard"].includes(screen)?"joined-group":"home");setAdditionalFlow(false);
@@ -297,23 +301,47 @@ export default function Login({ setUser }) {
     setCreatorPassword("");setInviteLink("");setInviteStatus("");setRecoveryInput("");
     if (invitation) setSearchParams({}, {replace:true});
   }
-  async function searchRealGroups(event) {
+  // Reuse the player's current membership, including when arriving from home.
+  // A single debounced lookup per stable query; stale responses never change the screen.
+  useEffect(()=>{
+    if(screen!=="join"||!firebaseIdentity)return;
+    let active=true;setSearchMembershipReady(false);
+    groupRequest("/groups/me").then(data=>{
+      if(!active)return;
+      const groups=applyLobby(data);
+      setSearchMembershipReady(!data.removed);
+      setAdditionalFlow(groups.length>0);
+      if(data.removed)setError("La régie a retiré ton inscription du concours.");
+    }).catch(e=>{if(active)setError(e.message);});
+    return()=>{active=false;};
+  },[screen,firebaseIdentity,gameId]);
+  useEffect(()=>{
+    if(screen!=="join"||!firebaseIdentity){setGroupSearching(false);return;}
+    const q=groupQuery.trim();
+    const generation=++searchGeneration.current;
+    setGroupResults(null);setGroupSearching(false);
+    if(q.length<2)return;
+    let active=true;
+    const timer=setTimeout(async()=>{
+      if(!active)return;
+      setGroupSearching(true);
+      try{
+        const result=await groupRequest("/groups/search?q="+encodeURIComponent(q));
+        if(active&&generation===searchGeneration.current)setGroupResults(Array.isArray(result.groups)?result.groups:[]);
+      }catch(err){if(active&&generation===searchGeneration.current)setError(err.message||"Recherche impossible.");}
+      finally{if(active&&generation===searchGeneration.current)setGroupSearching(false);}
+    },750);
+    return()=>{active=false;clearTimeout(timer);};
+  },[screen,firebaseIdentity,gameId,groupQuery,searchRetry]);
+  function searchRealGroups(event){
     event.preventDefault();
-    if(pending||!groupQuery.trim())return;
-    setPending(true);setError("");setGroupResults(null);
-    const generation=searchGeneration.current;
-    try{
-      const membership=await groupRequest("/groups/me");
-      if(generation!==searchGeneration.current)return;
-      applyLobby(membership);
-      if(membership.group&&!additionalFlow){showLobby(membership);return;}
-      const result=await groupRequest("/groups/search?q="+encodeURIComponent(groupQuery.trim()));
-      if(generation===searchGeneration.current)setGroupResults(result.groups);
-    }catch(err){setError(err.message||"Recherche impossible.");}
-    finally{setPending(false);}
+    if(groupQuery.trim().length<2||groupSearching)return;
+    setError("");setSearchRetry(n=>n+1);
   }
   function selectPreviewGroup(group) {
-    setSelectedGroup(group); setGroupPassword(""); setPseudo(additionalFlow?knownPseudo:""); setError(""); setEntryMode("join-group");
+    if(!searchMembershipReady||groupsLocked||lobbyGroups.length>=3)return;
+    const additional=lobbyGroups.length>0;
+    setAdditionalFlow(additional);setSelectedGroup(group); setGroupPassword(""); setPseudo(additional?knownPseudo:""); setError(""); setEntryMode("join-group");
   }
   async function submitRealGroup(event) {
     event.preventDefault();
@@ -599,17 +627,20 @@ export default function Login({ setUser }) {
           {screen === "invite" && notice(inviteStatus==="ok"?"Invitation vérifiée. Aucun mot de passe à saisir.":inviteStatus||"Vérification de l’invitation…")}
         </>}
         {screen === "join" && <>
-          <h2 style={{margin:0,color:"#ffe5ad",fontSize:20,textAlign:"center"}}>{additionalFlow?"Rejoindre un "+(lobbyGroups.length===1?"deuxième":"troisième")+" groupe":"Créer mon groupe"}</h2>
-          {additionalFlow&&notice("Connecté en tant que "+knownPseudo)}
+          <h2 style={{margin:0,color:"#ffe5ad",fontSize:20,textAlign:"center"}}>Rejoindre un groupe</h2>
+          {knownPseudo&&notice("Connecté en tant que "+knownPseudo+" · "+lobbyGroups.length+"/3 groupes")}
+          {groupsLocked&&notice("Le concours a commencé : les inscriptions aux groupes sont verrouillées.")}
+          {lobbyGroups.length>=3&&notice("Tu as déjà atteint la limite de trois groupes.")}
           <form onSubmit={searchRealGroups} style={{display:"grid",gap:12}}>
-            <input aria-label="Nom du groupe" placeholder="Nom du groupe" maxLength={80} value={groupQuery} disabled={pending} onChange={e => {setGroupQuery(e.target.value);setGroupResults(null);setError("");}} style={inputStyle}/>
-            <button type="submit" className="group-entry-blue" style={entryButton} disabled={pending||!groupQuery.trim()}>{pending?"Recherche en cours…":"Rechercher"}</button>
+            <input aria-label="Nom du groupe" placeholder="Nom du groupe" autoComplete="off" autoCorrect="off" maxLength={80} value={groupQuery} disabled={pending} onChange={e => {searchGeneration.current++;setGroupQuery(e.target.value);setGroupResults(null);setGroupSearching(false);setError("");}} style={inputStyle}/>
+            <button type="submit" className="group-entry-blue" style={entryButton} disabled={pending||groupSearching||groupQuery.trim().length<2}>{groupSearching?"Recherche en cours…":"Rechercher"}</button>
+            {groupQuery.trim().length<2&&notice("Tape au moins deux lettres pour afficher les suggestions.")}
           </form>
           {groupResults !== null && <div aria-live="polite" style={{display:"grid",gap:10,textAlign:"left"}}>
             
             {groupResults.length === 0 ? notice("Aucun groupe correspondant. Essaie une autre recherche.") : <>
               <p style={{margin:0,color:"#e0e8ff",fontWeight:700}}>Choisis ton groupe :</p>
-              {groupResults.map(group => <button key={group.id} type="button" className="group-entry-blue" style={{...entryButton,textAlign:"left",display:"flex",justifyContent:"space-between",alignItems:"center"}} onClick={() => selectPreviewGroup(group)}>
+              {groupResults.map(group => <button key={group.id} type="button" className="group-entry-blue" style={{...entryButton,textAlign:"left",display:"flex",justifyContent:"space-between",alignItems:"center"}} disabled={!searchMembershipReady||groupsLocked||lobbyGroups.length>=3||!firebaseIdentity} onClick={() => selectPreviewGroup(group)}>
                 <span>{group.name}{typeof group.memberCount==="number"&&<small style={{display:"block",color:"#d7e8ff",fontWeight:500}}>{group.memberCount}/30 participants</small>}</span><span aria-hidden="true">›</span>
               </button>)}
             </>}

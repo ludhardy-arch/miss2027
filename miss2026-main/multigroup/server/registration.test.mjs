@@ -69,3 +69,12 @@ test("private and public use one shared membership index; private search never e
  assert.equal(joinGroup(state,{...join,id:"public-1",verifiedSecret:undefined}).code,"unavailable");
  assert.deepEqual(searchGroups(state,"famille"),[{id:"g1",name:creator.name}]);
 });
+
+test("live directory suggestions accept prefixes, accents and French abbreviations",()=>{
+ const s={groups:{a:{name:"Saint-Aubin",type:"private"},b:{name:"Papa",type:"private"},c:{name:"Sainte-Marie",type:"private"},d:{name:"St-Malo",type:"private"},e:{name:"Salle publique 1",type:"public"}}};
+ assert.deepEqual(searchGroups(s,"PA").map(g=>g.id),["b"]);
+ assert.deepEqual(new Set(searchGroups(s,"ST").map(g=>g.id)),new Set(["a","c","d"]));
+ assert.deepEqual(searchGroups(s,"st aubin").map(g=>g.id),["a"]);
+ assert.deepEqual(searchGroups(s,"sáint-malo").map(g=>g.id),["d"]);
+ assert.deepEqual(searchGroups(s,"salle"),[]);
+});

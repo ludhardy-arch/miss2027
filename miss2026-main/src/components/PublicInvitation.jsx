@@ -3,7 +3,7 @@ import {createPortal} from "react-dom";
 import BackNav from "./BackNav";
 import "./InvitationPreview.css";
 import "./PublicInvitation.css";
-import {PUBLIC_INVITATION_URL,publicFacebookShareUrl} from "./publicInvitation.mjs";
+import {PUBLIC_INVITATION_URL} from "./publicInvitation.mjs";
 export default function PublicInvitation(){
  const [open,setOpen]=useState(false),[status,setStatus]=useState("");
  const panel=useRef(null),trigger=useRef(null),field=useRef(null),sharing=useRef(false);
@@ -40,8 +40,7 @@ export default function PublicInvitation(){
        <p>Joue seul, entre amis ou en famille !</p>
        <p className="miss-invite-hint">Invitation générale · aucun groupe imposé, aucun mot de passe.</p>
      </div>
-     <button type="button" className="public-invitation-share" onClick={()=>void share()}>Partager mon invitation</button>
-     <a className="public-invitation-facebook" href={publicFacebookShareUrl()} target="_blank" rel="noopener noreferrer">Partager sur Facebook</a>
+     <button type="button" className="public-invitation-share" onClick={()=>void share()}>Partager ce jeu</button>
      <button type="button" className="miss-invite-secondary" onClick={()=>void copy()}>Copier le lien du jeu</button>
      <input ref={field} className="miss-invite-secret public-invitation-link" aria-label="Lien public du jeu" readOnly value={PUBLIC_INVITATION_URL} onFocus={e=>e.target.select()}/>
      {status&&<p role="status" className="miss-invite-status">{status}</p>}

@@ -321,7 +321,7 @@ const server=http.createServer(async(req,res)=>{
         const result=await directRootChange(root=>{
           before=registrationCounts(root);
           return protectedControlChange(root,r=>(kind==="votes"?setVoteOpening:setConnectionOpening)(r,{gameId:b.gameId,open:b.open,now:Date.now()}));
-        });
+        },undefined,"admin");
         console.log("TEST_ADMIN_CONTROL "+JSON.stringify({kind,open:b.open===true,status:result.status,error:result.body?.error||null,before,after:result.status===200?registrationCounts(result.state):null}));
         return reply(res,result.status,result.body);
       }
@@ -342,7 +342,7 @@ const server=http.createServer(async(req,res)=>{
       if(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
       if(limited("admin-group-delete:"+uid,10))return reply(res,429,{error:"too_many_requests"});
       const b=await body(req);
-      const result=await directRootChange(root=>deleteGroup(root,{groupId:b.groupId,gameId:b.gameId,confirmation:b.confirmation,confirmed:b.confirmed}),root=>verifyGroupDeleted(root,b.groupId));
+      const result=await directRootChange(root=>deleteGroup(root,{groupId:b.groupId,gameId:b.gameId,confirmation:b.confirmation,confirmed:b.confirmed}),root=>verifyGroupDeleted(root,b.groupId),"admin");
       if(result.status===200){
         if(!verifyGroupDeleted(await directRootRead(),b.groupId))return reply(res,409,{error:"group_delete_not_verified"});
         console.log("TEST_GROUP_DELETE "+JSON.stringify({verified:true,retained:result.body.retained,unregistered:result.body.unregistered}));
@@ -354,7 +354,7 @@ const server=http.createServer(async(req,res)=>{
       if(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
       if(limited("admin-remove:"+uid,10))return reply(res,429,{error:"too_many_requests"});
       const b=await body(req),now=Date.now();
-      const result=await directRootChange(root=>removePlayerFromGroup(root,{targetUid:b.targetUid,groupId:b.groupId,gameId:b.gameId,confirmed:b.confirmed,now}));
+      const result=await directRootChange(root=>removePlayerFromGroup(root,{targetUid:b.targetUid,groupId:b.groupId,gameId:b.gameId,confirmed:b.confirmed,now}),undefined,"admin");
       console.log("TEST_ADMIN_REMOVE "+JSON.stringify({status:result.status,error:result.body?.error||null,remaining:result.body?.remaining}));
       return reply(res,result.status,result.body);
     }
@@ -362,7 +362,7 @@ const server=http.createServer(async(req,res)=>{
       if(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
       if(limited("admin-restore:"+uid,10))return reply(res,429,{error:"too_many_requests"});
       const b=await body(req);
-      const result=await directRootChange(root=>restorePlayerRegistration(root,{targetUid:b.targetUid,gameId:b.gameId,confirmed:b.confirmed}));
+      const result=await directRootChange(root=>restorePlayerRegistration(root,{targetUid:b.targetUid,gameId:b.gameId,confirmed:b.confirmed}),undefined,"admin");
       if(result.status===200&&isExcluded((await directRootRead())?.events?.miss2027?.registration,b.targetUid))return reply(res,409,{error:"restore_not_verified"});
       return reply(res,result.status,result.body);
     }

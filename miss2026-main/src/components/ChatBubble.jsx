@@ -10,7 +10,7 @@ const isAdminMessage = (message) => {
   return author === "admin" || author === "hardy ludo" || author === "ludo hardy";
 };
 
-export default function ChatBubble({ user, demoMessages = null, onDemoSend = null, groupRequest = null, groupName = null, inline = false, roomId = null, onRead = null, onReportChange = null, externalOpen=null, hideBubble=false, onUnread=null, headerExtra=null }) {
+export default function ChatBubble({ user, demoMessages = null, onDemoSend = null, groupRequest = null, groupName = null, inline = false, roomId = null, onRead = null, onReportChange = null, externalOpen=null, hideBubble=false, onUnread=null, headerExtra=null, groupChatStyle=false }) {
   const [bubbleOpen, setOpen] = useState(false);
   const open=inline||(externalOpen===null?bubbleOpen:externalOpen);
   const [messages, setMessages] = useState([]);
@@ -250,6 +250,7 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
       {/* Fenêtre popup */}
       {open && (
         <div
+          className={groupChatStyle&&!inline?"mg-chat-window":undefined}
           style={{
             position: inline?"relative":"fixed",
             bottom: inline?undefined:90,
@@ -271,6 +272,7 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
           {headerExtra}
           {/* Header */}
           <div
+            className={groupChatStyle&&!inline?"mg-chat-heading":undefined}
             style={{
               padding: 10,
               background: "rgba(255,255,255,0.1)",
@@ -280,13 +282,14 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
             }}
           >
             <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
-              <span style={{flex:1,minWidth:0,overflowWrap:"anywhere"}}>💬 {groupName || "Chat Miss2027"}{inDemo ? " · Démo" : ""}</span>
-              {groupRequest&&!inDemo&&<button type="button" onClick={()=>void reportRoom()} disabled={!!reportBusy} title="Alerter la régie d’un comportement inadapté dans le chat" style={{width:"auto",minWidth:0,minHeight:30,flex:"0 0 auto",margin:0,padding:"5px 8px",fontSize:11,whiteSpace:"nowrap",borderRadius:6,background:"#9a273c",border:"1px solid #ff8793",color:"#fff",boxShadow:"none"}}>{reportBusy==="room"?"…":"⚠ Alerter"}</button>}
+              <span style={{flex:1,minWidth:0,overflowWrap:"anywhere"}}>{groupChatStyle&&!inline?<>Conversation {groupName?.startsWith("Salle publique")?"de la salle":"du groupe"} <strong>{groupName?.startsWith("Salle publique")?groupName.replace(/^Salle publique\s*/,""):groupName}</strong></>:<>💬 {groupName || "Chat Miss2027"}{inDemo ? " · Démo" : ""}</>}</span>
+              {groupRequest&&!inDemo&&<button type="button" className={groupChatStyle&&!inline?"mg-chat-report":undefined} onClick={()=>void reportRoom()} disabled={!!reportBusy} title="Alerter la régie d’un comportement inadapté dans le chat" style={{width:"auto",minWidth:0,minHeight:30,flex:"0 0 auto",margin:0,padding:"5px 8px",fontSize:11,whiteSpace:"nowrap",borderRadius:6,background:"#9a273c",border:"1px solid #ff8793",color:"#fff",boxShadow:"none"}}>{reportBusy==="room"?"…":"⚠ Alerter"}</button>}
             </div>
           </div>
 
           {/* Messages */}
           <div ref={messagesScrollRef}
+            className={groupChatStyle&&!inline?"mg-chat-messages":undefined}
             style={{
               flex: 1,
               minHeight: 0,
@@ -305,6 +308,7 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
               return (
                 <div
                   key={m.id || i}
+                  className={groupChatStyle&&!inline?"mg-chat-message "+(isMe?"is-mine":isAdmin?"is-admin":"is-other"):undefined}
                   style={{
                     alignSelf: isMe ? "flex-end" : "flex-start",
 
@@ -341,6 +345,7 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
           {chatBlocked && !inDemo && <p role="status" style={{color:"#ffd699",fontWeight:700,padding:"9px",margin:0,textAlign:"center"}}>🔇 Ton accès à l’écriture dans le chat a été bloqué par l’administrateur.</p>}
           {/* Input */}
           <div
+            className={groupChatStyle&&!inline?"mg-chat-compose":undefined}
             style={{
               display: "flex",
               padding: 8,
@@ -352,7 +357,7 @@ export default function ChatBubble({ user, demoMessages = null, onDemoSend = nul
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {if(e.key==="Enter"&&!e.nativeEvent.isComposing){e.preventDefault();void sendMessage();}}}
               aria-label="Message à envoyer"
-              placeholder={chatBlocked && !inDemo ? "Écriture bloquée" : "Écrire…"}
+              placeholder={chatBlocked && !inDemo ? "Écriture bloquée" : groupChatStyle?"Écrire un message…":"Écrire…"}
               disabled={chatBlocked && !inDemo}
               style={{
                 flex: "1 1 0",

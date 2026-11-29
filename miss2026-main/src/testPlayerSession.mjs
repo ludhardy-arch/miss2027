@@ -35,7 +35,7 @@ export function authorizedAdmin(user,uid,provider){
 }
 
 export function testPlayerUrls(href,count,makeId){
- if(new URL(href).origin!==TEST_ORIGIN||![8,15].includes(count))return [];
+ if(new URL(href).origin!==TEST_ORIGIN||!Number.isInteger(count)||count<1||count>20)return [];
  const urls=[],seen=new Set();
  for(let i=0;i<count;i++){
   const url=testPlayerUrl(href,makeId());

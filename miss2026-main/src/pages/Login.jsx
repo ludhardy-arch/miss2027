@@ -641,9 +641,9 @@ export default function Login({ setUser }) {
           }
         `}</style>
         {screen === "home" && <>
-          {recoverableGroup&&<button type="button" className="group-entry-blue" style={entryButton} onClick={recoverGroup} disabled={pending}>Retrouver mes groupes</button>}
+          {recoverableGroup&&<button type="button" className="group-entry-blue" style={entryButton} onClick={recoverGroup} disabled={pending}>Mon compte</button>}
           {accessControl(true, () => openEntry("public"))}
-          <button type="button" className="group-entry-blue group-entry-neon" style={entryButton} disabled={pending} onClick={() => openEntry("join")}>Rejoindre mon groupe d’amis ou de famille</button>
+          <button type="button" className="group-entry-blue group-entry-neon" style={entryButton} disabled={pending} onClick={() => openEntry("join")}>Rejoindre un groupe d’amis ou de famille</button>
           <button type="button" className="group-entry-gold" style={{...entryButton,background:"linear-gradient(135deg,#d9a42d,#ffe078,#e8b63e)",color:"#342303",border:"2px solid #ffdf77",boxShadow:"0 0 12px rgba(255,204,70,.42)"}} onClick={() => openEntry("manage")}>Créer / Gérer son groupe</button>
         </>}
         {screen === "public" && <>

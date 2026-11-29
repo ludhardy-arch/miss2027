@@ -17,7 +17,6 @@ import {invitationKey,sealInvitation,openInvitation} from "./invitationCard.mjs"
 import {previewToken,previewDetails,previewPage} from "./richInvitation.mjs";
 import {enterGame,gameView,castVote,adminGameView,advanceRound,publishFinal,setVoteOpening,setConnectionOpening,protectedControlChange,scheduledOpening} from "./game.mjs";
 import {REGISTRATION_OPEN_AT} from "../../src/contestSchedule.mjs";
-import {createLoad99} from "./load99.mjs";
 
 const PROJECT="miss2027-test-v2";
 const DATABASE="https://miss2027-test-v2-default-rtdb.europe-west1.firebasedatabase.app";
@@ -189,11 +188,9 @@ async function ensureScheduledOpening(){
 setInterval(()=>void ensureScheduledOpening(),1000).unref();
 // Isolated, bounded read-only preview requests; no Firebase auth bypass on existing API routes.
 let previewWindow=0,previewCount=0,previewJobs=0;
-const load99=createLoad99({access:directRootAccess,baseURL:"https://miss2027-test-api.onrender.com",enabled:registrationEnabled,ready});
 const server=http.createServer(async(req,res)=>{
   try {
     const url=new URL(req.url,"http://localhost");
-    if(url.pathname==="/_load99"){return await load99.handle(req,res);}
     if(url.pathname==="/health"&&req.method==="GET")return reply(res,ready()?200:503,{ok:ready(),testOnly:true,registrationEnabled:registrationEnabled&&ready(),firebase:readiness});
     const publicToken=previewToken(url.pathname);
     if(publicToken&&["GET","HEAD"].includes(req.method)){
@@ -563,6 +560,6 @@ const server=http.createServer(async(req,res)=>{
 });
 server.requestTimeout=15000;
 server.headersTimeout=10000;
-server.listen(Number(process.env.PORT||3000),"0.0.0.0",()=>{void load99.runOnce();});
+server.listen(Number(process.env.PORT||3000),"0.0.0.0");
 
 }

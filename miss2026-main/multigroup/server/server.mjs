@@ -128,7 +128,10 @@ async function directRootChange(operation,verify,priority="normal"){
   });
 }
 const voteQueue=createVoteQueue(operation=>directRootChange(operation,undefined,"vote"),{maxPending:1800});
-function loadStats(){return {...ioStats,sampledAt:Date.now(),cache:readCache.stats(),votes:voteQueue.stats(),traffic:traffic.stats(),writesQueue:writeScheduler.stats(),memoryBytes:process.memoryUsage().rss,scope:"process_rest_payload_only",chatBudgetBytes,chatBudgetReached:chatBudgetReached()};}
+// Burst registrations and entries use the same atomic batch mechanism as votes.
+const entryQueue=createVoteQueue(operation=>directRootChange(operation),{maxPending:1800,busyCode:"server_busy"});
+const chatQueue=createVoteQueue(operation=>directRootChange(operation,undefined,"chat"),{maxBatch:32,maxPending:256,busyCode:"chat_busy"});
+function loadStats(){return {...ioStats,sampledAt:Date.now(),cache:readCache.stats(),votes:voteQueue.stats(),entries:entryQueue.stats(),chatWrites:chatQueue.stats(),traffic:traffic.stats(),writesQueue:writeScheduler.stats(),memoryBytes:process.memoryUsage().rss,scope:"process_rest_payload_only",chatBudgetBytes,chatBudgetReached:chatBudgetReached()};}
 async function directReset(kind,id){return writeScheduler.run("admin",()=>runReset(kind,id));}
 async function runReset(kind,id){
   const {read,write}=await directRootAccess();
@@ -281,7 +284,8 @@ const server=http.createServer(async(req,res)=>{
         const b=await body(req),id=randomUUID(),now=Date.now();
         const action=admin?(b.action||"send"):["report","report_room"].includes(b.action)?b.action:"send";
         if(!admin&&action==="send"&&(chatBudgetReached()||voteQueue.stats().pending>=64||writeScheduler.stats().pending.admin>0))return reply(res,503,{error:"chat_budget_pause"});
-        const result=await directRootChange(root=>chatAction(root,{uid,admin,groupId:b.groupId,text:b.text,id,now,action,targetUid:admin?b.targetUid:undefined,messageId:b.messageId,gameId:b.gameId,tour:b.tour}),undefined,admin?"admin":action==="send"?"chat":"normal");
+        const operation=root=>chatAction(root,{uid,admin,groupId:b.groupId,text:b.text,id,now,action,targetUid:admin?b.targetUid:undefined,messageId:b.messageId,gameId:b.gameId,tour:b.tour});
+        const result=await (!admin&&action==="send"?chatQueue.enqueue(operation):directRootChange(operation,undefined,admin?"admin":"normal"));
         if(action==="clear_room_alerts"&&result.status===200){
           const fresh=await directRootRead();
           const reports=fresh?.events?.miss2027?.chatReports?.[result.body.roomId]||{};
@@ -382,7 +386,7 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==="POST"&&url.pathname==="/game/enter"){
       if(uid==="fma5bvfcCRYoS1kBf0CUFdBVowJ3")return reply(res,403,{error:"admin_cannot_register"});
       const now=Date.now();
-      const result=await directRootChange(root=>enterGame(root,{uid,now}));
+      const result=await entryQueue.enqueue(root=>enterGame(root,{uid,now}));
       return reply(res,result.status,result.body);
     }
     if(req.method==="GET"&&url.pathname==="/game/state"){
@@ -505,7 +509,7 @@ const server=http.createServer(async(req,res)=>{
       if(!validString(b.pseudo,1,24))return reply(res,400,{error:"invalid_fields"});
       if(uid==="fma5bvfcCRYoS1kBf0CUFdBVowJ3")return reply(res,403,{error:"admin_cannot_register"});
       const now=Date.now();
-      const result=await directRootChange(root=>locked(root)&&!membershipView(root?.events?.miss2027?.registration,uid)?{code:"membership_locked"}:registerPublic(root,{uid,pseudo:b.pseudo.trim(),now}));
+      const result=await entryQueue.enqueue(root=>locked(root)&&!membershipView(root?.events?.miss2027?.registration,uid)?{code:"membership_locked"}:registerPublic(root,{uid,pseudo:b.pseudo.trim(),now}));
       return reply(res,result.status,result.body);
     }
     if(req.method==="GET"&&url.pathname==="/groups/search"){

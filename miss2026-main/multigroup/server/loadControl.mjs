@@ -20,7 +20,7 @@ export function createReadCache(read,{ttl=1500,clock=Date.now}={}){
   stats(){return {...counts};}
  };
 }
-export function createVoteQueue(change,{windowMs=100,maxBatch=64,maxPending=1200}={}){
+export function createVoteQueue(change,{windowMs=100,maxBatch=64,maxPending=1200,busyCode="vote_queue_busy"}={}){
  let queue=[],timer=null,running=false;
  const counts={batches:0,submitted:0,accepted:0,rejected:0,peak:0};
  const schedule=()=>{
@@ -51,7 +51,7 @@ export function createVoteQueue(change,{windowMs=100,maxBatch=64,maxPending=1200
  }
  return {
   enqueue(operation){
-   if(queue.length>=maxPending)return Promise.resolve({status:503,body:{error:"vote_queue_busy"}});
+   if(queue.length>=maxPending)return Promise.resolve({status:503,body:{error:busyCode}});
    counts.submitted++;
    return new Promise((resolve,reject)=>{queue.push({operation,resolve,reject});counts.peak=Math.max(counts.peak,queue.length);schedule();});
   },

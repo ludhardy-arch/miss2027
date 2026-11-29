@@ -411,7 +411,7 @@ export default function Admin({ user, setUser }) {
       {!nationalView&&!nationalError&&<p role="status">Chargement des inscriptions…</p>}
       {nationalView&&<p className="regie-muted">{nationalView.groupCount} salles et groupes · suivi national</p>}
       <section className="regie-controls"><h2>COMMANDES DE LA RÉGIE</h2><div className="regie-control-grid">
-        <button type="button" className={"regie-switch "+(connectionsOpen?"is-on":"is-off")} disabled={controlBusy||gameId==="loading"} onClick={()=>void toggleControl("connections",!connectionsOpen)}><span>⇥</span><b>CONNEXIONS</b><strong>{connectionsOpen?"ON":"OFF"}</strong></button>
+        <button type="button" className={"regie-switch "+(connectionsOpen?"is-on":"is-off")} disabled={controlBusy||gameId==="loading"} onClick={()=>void toggleControl("connections",!connectionsOpen)}><span>⇥</span><b>OUVERTURE DU JEU</b><strong>{connectionsOpen?"ON":"OFF"}</strong></button>
         <button type="button" className={"regie-switch "+(votesOpen?"is-on":"is-off")} disabled={controlBusy||finaleStarted||gameId==="loading"} onClick={()=>void toggleControl("votes",!votesOpen)}><span>✉</span><b>VOTES</b><strong>{votesOpen?"ON":"OFF"}</strong></button>
         <button type="button" disabled={!demoLoaded} className={"regie-switch "+(demoEnabled?"is-on":"is-off")} onClick={()=>safely(()=>updateDemoEnabled(!demoEnabled))}><span>▣</span><b>MODE DÉMO</b><strong>{!demoLoaded?"…":demoEnabled?"ON":"OFF"}</strong></button>
         <button type="button" className="regie-show" disabled={publishing||votesOpen||finaleStarted||!finalRankingValidated} onClick={()=>void launchShow()}><span>♛</span><b>SHOW FINAL</b><strong>{finaleStarted?"SHOW LANCÉ":publishing?"PUBLICATION…":"LANCER LE SHOW"}</strong></button>

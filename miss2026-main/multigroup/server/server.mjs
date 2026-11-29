@@ -9,6 +9,7 @@ import {locked,ownerView,manageGroup,invitationView,acceptInvitation,removePlaye
 import {chatView,chatAction,adminAlertDirectory,verifyRoomReport,remindNonVoters,verifyNonVoterReminders} from "./chat.mjs";
 import {resetContest,verifyReset,registrationCounts} from "./reset.mjs";
 import {conditionalWrite} from "./conditional.mjs";
+import {feedbackKey,validFeedbackKey,feedbackPlayer,feedbackEntry,readFeedback,feedbackArchive,feedbackUnread,feedbackList} from "./feedback.mjs";
 import {createReadCache,createVoteQueue} from "./loadControl.mjs";
 import {chatDelta} from "./chatDelta.mjs";
 import {authenticateGroupMember} from "./recovery.mjs";
@@ -97,9 +98,9 @@ async function measuredJson(response){
  const raw=await response.text();ioStats.downloadedBytes+=Buffer.byteLength(raw);
  return JSON.parse(raw);
 }
-async function directRootAccess(){
+async function directRootAccess(path=""){
   // The URL is fixed to the dedicated test project and cannot be supplied by the caller.
-  const url=DATABASE+"/.json";
+  const url=DATABASE+(path?"/"+path+".json":"/.json");
   const token=await app.options.credential.getAccessToken();
   const headers={Authorization:"Bearer "+token.access_token};
   const read=async()=>{
@@ -213,6 +214,36 @@ const server=http.createServer(async(req,res)=>{
     if(!/^[a-zA-Z0-9_-]{1,128}$/.test(uid)||["__proto__","constructor","prototype"].includes(uid))return reply(res,403,{error:"unsupported_identity"});
     if(limited("user:"+uid,30))return reply(res,429,{error:"too_many_requests"});
     await ensureScheduledOpening();
+    if(url.pathname==="/feedback"){
+      if(!["GET","POST"].includes(req.method))return reply(res,405,{error:"method_not_allowed"});
+      if(req.method==="POST"&&limited("feedback:"+uid,5))return reply(res,429,{error:"too_many_requests"});
+      const b=req.method==="POST"?await body(req):{gameId:url.searchParams.get("gameId")};
+      const player=feedbackPlayer(await readCache.get(),uid,b.gameId);
+      if(player.code)return reply(res,403,{error:player.code});
+      const key=feedbackKey(b.gameId,uid);
+      const access=await directRootAccess("feedbackArchive/miss2027/"+key);
+      if(req.method==="GET")return reply(res,200,{sent:!!(await access.read()).state});
+      const result=await conditionalWrite({...access,operation:current=>feedbackEntry(current,{gameId:b.gameId,pseudo:player.pseudo,text:b.text,now:Date.now()})});
+      if(result.status===200)readCache.invalidate();
+      return reply(res,result.status,result.body);
+    }
+    if(url.pathname==="/admin/feedback"){
+      if(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
+      if(req.method==="GET"){
+        const access=await directRootAccess("feedbackArchive/miss2027");
+        const archive=(await access.read()).state;
+        return reply(res,200,{messages:feedbackList(archive),unread:feedbackUnread(archive)});
+      }
+      if(req.method==="POST"){
+        const b=await body(req);
+        if(!validFeedbackKey(b.id))return reply(res,400,{error:"invalid_feedback"});
+        const access=await directRootAccess("feedbackArchive/miss2027/"+b.id);
+        const result=await conditionalWrite({...access,operation:current=>readFeedback(current,Date.now())});
+        if(result.status===200)readCache.invalidate();
+        return reply(res,result.status,result.body);
+      }
+      return reply(res,405,{error:"method_not_allowed"});
+    }
     if(req.method==="GET"&&url.pathname==="/admin/chat/alerts"){
       if(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
       const rooms=adminAlertDirectory(await readCache.get());
@@ -277,7 +308,7 @@ const server=http.createServer(async(req,res)=>{
     }
     if(url.pathname==="/admin/game"||url.pathname==="/admin/round"||url.pathname==="/admin/finale"||url.pathname==="/admin/votes"||url.pathname==="/admin/connections"){
       if(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
-      if(req.method==="GET"&&url.pathname==="/admin/game")return reply(res,200,{...adminGameView(await readCache.get()),loadStats:loadStats()});
+      if(req.method==="GET"&&url.pathname==="/admin/game"){const root=await readCache.get();return reply(res,200,{...adminGameView(root),feedbackUnread:feedbackUnread(feedbackArchive(root)),loadStats:loadStats()});}
       if(req.method==="POST"&&["/admin/votes","/admin/connections"].includes(url.pathname)){
         const b=await body(req),kind=url.pathname.endsWith("/votes")?"votes":"connections";
         let before;

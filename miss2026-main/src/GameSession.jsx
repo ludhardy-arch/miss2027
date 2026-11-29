@@ -12,7 +12,7 @@ import BackNav from "./components/BackNav";
 
 
 const API="https://miss2027-test-api.onrender.com";
-const errors={player_removed:"La régie a retiré ton inscription du concours.",not_registered:"Inscription introuvable. Retourne à l’accueil.",game_changed:"La partie a été réinitialisée.",round_changed:"Le tour a changé.",votes_closed:"Les votes sont fermés.",invalid_vote:"Sélection non valide.",invalid_favorite:"Choisis ton coup de cœur parmi les 12 Miss.",already_voted:"Ton vote est déjà enregistré.",chat_blocked:"Ton accès au chat est bloqué.",invalid_message:"Message invalide (500 caractères maximum).",too_many_requests:"Trop de demandes. Réessaie dans un instant."};
+const errors={invalid_feedback:"Écris un message de 1 à 2 000 caractères.",feedback_not_open:"Les avis sont disponibles après le show final.",player_removed:"La régie a retiré ton inscription du concours.",not_registered:"Inscription introuvable. Retourne à l’accueil.",game_changed:"La partie a été réinitialisée.",round_changed:"Le tour a changé.",votes_closed:"Les votes sont fermés.",invalid_vote:"Sélection non valide.",invalid_favorite:"Choisis ton coup de cœur parmi les 12 Miss.",already_voted:"Ton vote est déjà enregistré.",chat_blocked:"Ton accès au chat est bloqué.",invalid_message:"Message invalide (500 caractères maximum).",too_many_requests:"Trop de demandes. Réessaie dans un instant."};
 async function request(path,body){
  const user=auth.currentUser;
  if(window.location.origin!=="https://miss2027-test.onrender.com"||!user)throw Error("Session test indisponible.");
@@ -77,7 +77,7 @@ export default function GameSession({user,setUser,waiting}){
  const context={...national,tour:view.tour,votesOpen:view.votesOpen&&!failure,adminSelections:view.adminSelections,gameId:view.gameId,players:{[user.pseudo]:view.ownVote},groupTrend:view.trend,updateFirstRoundWithFavorite:(_pseudo,selection,favorite)=>vote(1,selection,favorite),updatePlayerVote:(_pseudo,tour,selection)=>vote(tour,selection)};
  return <AppContext.Provider value={context}>
    {failure&&<p role="alert" style={{textAlign:"center",color:"#ffb3b3"}}>{failure} <button onClick={()=>void refresh()}>Réessayer</button></p>}
-   {view.finaleStarted?(view.final?<FinalResultsFlow key={JSON.stringify([user.uid,view.gameId,view.final.version])} uid={user.uid} gameId={view.gameId} final={view.final} group={view.group} finals={view.finals} onLeave={leave} onHome={()=>leave(true)}/>:<main className="tv-page tv-show-v3"><h2>Le show final arrive !</h2><p>Résultats en attente.</p><button onClick={()=>void refresh()}>Actualiser</button></main>):waiting?<><BackNav label="Retour à mes groupes" onBack={leave}/><Waiting user={user}/></>:<Player user={user} setUser={setUser} onReturnToGroups={leave}/>}
+   {view.finaleStarted?(view.final?<FinalResultsFlow key={JSON.stringify([user.uid,view.gameId,view.final.version])} uid={user.uid} gameId={view.gameId} final={view.final} group={view.group} finals={view.finals} feedbackRequest={request} onLeave={leave} onHome={()=>leave(true)}/>:<main className="tv-page tv-show-v3"><h2>Le show final arrive !</h2><p>Résultats en attente.</p><button onClick={()=>void refresh()}>Actualiser</button></main>):waiting?<><BackNav label="Retour à mes groupes" onBack={leave}/><Waiting user={user}/></>:<Player user={user} setUser={setUser} onReturnToGroups={leave}/>}
    {!view.finaleStarted&&<MultiGroupChat user={user} groups={view.groups||[view.group]} request={request}/>}
  </AppContext.Provider>;
 }

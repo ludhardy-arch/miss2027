@@ -1,6 +1,7 @@
 import React from "react";
 import BackNav from "./BackNav";
-export default function GroupShowMenu({groups,seen,onSelect,onNational,onLeave}){
+import {allShowsViewed} from "./finalResultsNavigation.mjs";
+export default function GroupShowMenu({groups,seen,onSelect,onNational,onLeave,onHome}){
  return <main className="group-show-menu">
   <style>{`
    .group-show-menu{box-sizing:border-box;max-width:600px;margin:20px auto;padding:24px 16px 35px;text-align:center;border:2px solid #d8b474;border-radius:24px;color:#fff3dc;background:radial-gradient(ellipse at 50% 8%,#34538d 0,transparent 48%),linear-gradient(155deg,#101b42,#070b20);box-shadow:0 0 25px #d8b47426;position:relative;overflow:hidden}
@@ -21,5 +22,6 @@ export default function GroupShowMenu({groups,seen,onSelect,onNational,onLeave})
   <p style={{fontFamily:"Georgia,serif",fontStyle:"italic",color:"#f7e4c2"}}>{groups.some(g=>seen[g.id])?"Retrouve tes résultats ou revis le show final.":"Le moment que tu attendais est arrivé…"}</p>
   {groups.map(g=><section key={g.id} className="group-show-card"><h2>✦ {g.type==="public"?g.name:"Groupe "+g.name} ✦</h2><button type="button" className={"group-show-gold"+(seen[g.id]?" group-show-seen":"")} onClick={()=>onSelect(g.id,"show")}>{seen[g.id]?"▶ Revoir le show final":"▶ DÉCOUVRE TON RÉSULTAT"}</button>{seen[g.id]&&<button type="button" className="group-show-gold group-ranking" onClick={()=>onSelect(g.id,"ranking")}>🏆 Voir le classement</button>}</section>)}
   {groups.some(g=>seen[g.id])&&<button type="button" className="group-show-gold group-national" onClick={onNational}>🇫🇷 Voir le classement national</button>}
+  {allShowsViewed(groups,seen)&&<div style={{display:"flex",justifyContent:"center",marginTop:24}}><BackNav label="Retour à l’accueil" onBack={onHome} embedded/></div>}
  </main>;
 }

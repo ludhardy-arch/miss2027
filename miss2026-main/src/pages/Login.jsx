@@ -1,6 +1,6 @@
 import React, { useContext, useState, useEffect, useRef } from "react";
 import { AppContext } from "../context/AppContext";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { auth, simulatedPlayerApp } from "../firebase";
 import {TEST_ORIGIN,testPlayerUrl,adminSessionUrl,playerSessionKey} from "../testPlayerSession.mjs";
 import MultiGroupChat from "../components/MultiGroupChat";
@@ -173,7 +173,8 @@ export default function Login({ setUser }) {
   }
   useEffect(()=>{setLobbyGroups([]);setJoinedGroup(null);setOwnerGroup(null);setRecoverableGroup(null);setMultiReady(false);setAdditionalFlow(false);},[firebaseIdentity]);
   const searchGeneration=useRef(0);
-  const intentionalEntry=useRef(false);
+  const location=useLocation();
+  const intentionalEntry=useRef(location.state?.returnHome===true);
   useEffect(()=>{searchGeneration.current++;setGroupResults(null);setSelectedGroup(null);},[gameId]);
   useEffect(()=>{
     if(!firebaseIdentity||firebaseIdentity===import.meta.env.VITE_ADMIN_UID||invitation||restoredIdentity.current===firebaseIdentity)return;

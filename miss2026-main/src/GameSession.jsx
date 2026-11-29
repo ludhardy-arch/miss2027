@@ -28,7 +28,7 @@ export default function GameSession({user,setUser,waiting}){
  const national=useContext(AppContext),navigate=useNavigate();
  const [view,setView]=useState(null),[failure,setFailure]=useState("");
  const serial=useRef(0),alive=useRef(false),missing=useRef(0);
- const leave=()=>{try{sessionStorage.setItem(playerSessionKey("miss_manual_exit"),user.uid);}catch{}setUser(null);navigate("/login",{replace:true});};
+ const leave=(home=false)=>{try{sessionStorage.setItem(playerSessionKey("miss_manual_exit"),user.uid);}catch{}setUser(null);navigate("/login",{replace:true,state:home===true?{returnHome:true}:null});};
  async function refresh(){
    const seq=++serial.current;
    try{
@@ -77,7 +77,7 @@ export default function GameSession({user,setUser,waiting}){
  const context={...national,tour:view.tour,votesOpen:view.votesOpen&&!failure,adminSelections:view.adminSelections,gameId:view.gameId,players:{[user.pseudo]:view.ownVote},groupTrend:view.trend,updateFirstRoundWithFavorite:(_pseudo,selection,favorite)=>vote(1,selection,favorite),updatePlayerVote:(_pseudo,tour,selection)=>vote(tour,selection)};
  return <AppContext.Provider value={context}>
    {failure&&<p role="alert" style={{textAlign:"center",color:"#ffb3b3"}}>{failure} <button onClick={()=>void refresh()}>Réessayer</button></p>}
-   {view.finaleStarted?(view.final?<FinalResultsFlow key={JSON.stringify([user.uid,view.gameId,view.final.version])} uid={user.uid} gameId={view.gameId} final={view.final} group={view.group} finals={view.finals} onLeave={leave}/>:<main className="tv-page tv-show-v3"><h2>Le show final arrive !</h2><p>Résultats en attente.</p><button onClick={()=>void refresh()}>Actualiser</button></main>):waiting?<><BackNav label="Retour à mes groupes" onBack={leave}/><Waiting user={user}/></>:<Player user={user} setUser={setUser} onReturnToGroups={leave}/>}
+   {view.finaleStarted?(view.final?<FinalResultsFlow key={JSON.stringify([user.uid,view.gameId,view.final.version])} uid={user.uid} gameId={view.gameId} final={view.final} group={view.group} finals={view.finals} onLeave={leave} onHome={()=>leave(true)}/>:<main className="tv-page tv-show-v3"><h2>Le show final arrive !</h2><p>Résultats en attente.</p><button onClick={()=>void refresh()}>Actualiser</button></main>):waiting?<><BackNav label="Retour à mes groupes" onBack={leave}/><Waiting user={user}/></>:<Player user={user} setUser={setUser} onReturnToGroups={leave}/>}
    {!view.finaleStarted&&<MultiGroupChat user={user} groups={view.groups||[view.group]} request={request}/>}
  </AppContext.Provider>;
 }

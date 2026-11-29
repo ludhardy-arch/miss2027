@@ -11,3 +11,5 @@ export function rememberViewedShow(stores,{gameId,uid,groupId}){
 export function initialResultScreen(groups,seen){
  return groups.length===1&&!seen[groups[0].id]?{mode:"show",id:groups[0].id}:{mode:"menu"};
 }
+
+export function allShowsViewed(groups,seen){return groups.length>0&&groups.every(g=>seen[g.id]===true);}

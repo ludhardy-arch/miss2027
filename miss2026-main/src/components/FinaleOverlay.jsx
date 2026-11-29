@@ -5,7 +5,7 @@ import { AppContext } from "../context/AppContext";
 import BackNav from "./BackNav";
 
 // Premium, mobile-first ceremony for the PLAYERS' prediction competition.
-export default function FinalShow({ players, adminSelections, isAdmin, frozenRanking = null, national = null, showKey = null, groupName = null, onDemoExit = null, onDemoRestart = null, initialScene = null, onShowComplete = null, onReturn = null, nationalOnly = false }) {
+export default function FinalShow({ players, adminSelections, isAdmin, frozenRanking = null, national = null, showKey = null, groupName = null, onDemoExit = null, onDemoRestart = null, initialScene = null, onShowComplete = null, onReturn = null, nationalOnly = false, onHome = null }) {
   const { updateFinaleStarted } = useContext(AppContext);
   const ranking = useMemo(() => frozenRanking ?? Object.entries(players || {})
     .map(([pseudo, votes]) => ({ pseudo, points: calculatePoints(votes, adminSelections) || 0 }))
@@ -233,6 +233,7 @@ export default function FinalShow({ players, adminSelections, isAdmin, frozenRan
               {!ranking.length&&<p>Aucun pronostic enregistré dans cette salle.</p>}</>}
               {national&&<section style={{marginTop:24,textAlign:"center"}}>{!nationalOnly&&<h2>Classement national</h2>}{national.personal?<p>Ton rang : <strong>{national.personal.nationalRank} / {national.personal.nationalTotal}</strong> · {national.personal.points} points</p>:<p>Aucun pronostic enregistré pour toi.</p>}<h3 style={{fontSize:15,color:"#ffe1a0"}}>Podium national</h3><div className="finalshow-ranking">{(national.nationalTop||[]).map((p,i)=><div className="finalshow-ranking-row" key={i}><span>{p.rank}</span><span>{p.pseudo}</span><strong>{p.points} pts</strong></div>)}</div></section>}
               <p style={{ textAlign: "center", color: "#a8a09b", fontSize: 12, marginTop: 20 }}>Merci à tous d'avoir joué !</p>
+              {onHome&&<div style={{display:"flex",justifyContent:"center",marginTop:18}}><BackNav label="Retour à l’accueil" onBack={onHome} embedded/></div>}
               {onDemoRestart&&<button type="button" onClick={onDemoRestart} style={{display:"block",width:"100%",marginTop:18,padding:14,borderRadius:12,background:"#173a73",color:"#fff",border:"1px solid #7caee3",fontWeight:800}}>Rejouer la démo</button>}
             </div>
           )}

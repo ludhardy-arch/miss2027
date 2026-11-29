@@ -10,6 +10,7 @@ import RulesToggle from "../components/RulesToggle";
 import SelectionBubble from "../components/SelectionBubble";
 import { CANDIDATES } from "../data/candidates";
 import {playerSessionKey} from "../testPlayerSession.mjs";
+import BackNav from "../components/BackNav";
 import {draftKeys,readSaved,writeSaved,sanitizeDraft} from "../sessionRecovery.mjs";
 const draftStorage=()=>{const stores=[];try{stores.push(window.localStorage);}catch{}try{stores.push(window.sessionStorage);}catch{}return stores;};
 
@@ -22,7 +23,7 @@ const votePulseKeyframes = `
 }
 `;
 
-export default function Player({ user, setUser, demo = false, demoDraftStores = [], onVoteComplete, onDemoExit }) {
+export default function Player({ user, setUser, demo = false, demoDraftStores = [], onVoteComplete, onDemoExit, onReturnToGroups }) {
   const {
     tour,
     votesOpen,
@@ -298,6 +299,7 @@ export default function Player({ user, setUser, demo = false, demoDraftStores = 
         </div>
       )}
 
+      {!demo&&onReturnToGroups&&<BackNav label="Retour à mes groupes" onBack={onReturnToGroups} disabled={votePending} topOffset={!votesOpen?92:showVoteBanner?160:0}/>}
       <header className="tv-show-header"><span className="tv-kicker">✦ MISS FRANCE 2027 · LE GRAND SHOW ✦</span><h1>À VOUS DE JOUER</h1><p><strong>{user.pseudo}</strong></p><div className="tv-tour-tag">{subtitle}</div></header>
 
       {/* ⭐ Bannière votes fermés */}

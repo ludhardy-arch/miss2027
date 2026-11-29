@@ -8,6 +8,7 @@ import RulesToggle from "../components/RulesToggle";
 import InvitationPreview from "../components/InvitationPreview";
 import InvitationCard from "../components/InvitationCard";
 import WaitingGroups from "../components/WaitingGroups";
+import BackNav from "../components/BackNav";
 import { signInWithCustomToken, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence, browserSessionPersistence } from "firebase/auth";
  
 // 12 décembre 2026, 20 h 40 à Paris (heure d'hiver : UTC+1).
@@ -305,6 +306,23 @@ export default function Login({ setUser }) {
     setCreatorPassword("");setInviteLink("");setInviteStatus("");setRecoveryInput("");
     if (invitation) setSearchParams({}, {replace:true});
   }
+  function goBack(){
+    if(pending)return;
+    setError("");setShowRules(false);
+    if(screen==="invite"&&inviteForm&&!rejoinSent){setInviteForm(false);window.scrollTo(0,0);return;}
+    if(screen==="join-group"&&!rejoinSent){setGroupPassword("");setSelectedGroup(null);setEntryMode("join");}
+    else if(screen==="recover-account"){setRecoveryInput("");openEntry("join");}
+    else if(screen==="create-group"&&!additionalFlow){setCreatorPassword("");openEntry("manage");}
+    else{setRejoinSent(false);setShowInvitation(false);backToHome();}
+    window.scrollTo(0,0);
+  }
+  const backLabel=screen==="home"?null:
+    screen==="invite"&&inviteForm&&!rejoinSent?"Retour à l’invitation":
+    screen==="join-group"&&!rejoinSent?"Retour aux résultats":
+    screen==="recover-account"?"Retour à la recherche":
+    screen==="create-group"&&!additionalFlow?"Retour à la gestion":
+    screen==="joined-group"?"Retour au menu":
+    additionalFlow||invitation&&knownPseudo||["creator-confirm","creator-dashboard"].includes(screen)?"Retour à mes groupes":"Retour au menu";
   // Reuse the player's current membership, including when arriving from home.
   // A single debounced lookup per stable query; stale responses never change the screen.
   useEffect(()=>{
@@ -483,6 +501,7 @@ export default function Login({ setUser }) {
 
   return (
     <div className="tv-login-shell tv-show-v3"><div className="tv-entry-stage" aria-hidden="true"><img className="tv-stage-crown" src="/images/couronne-prestige.svg" alt="" aria-hidden="true" style={{ width: "clamp(130px, 32vw, 195px)", height: "auto", objectFit: "contain", filter: "drop-shadow(0 0 8px rgba(238,190,107,.35))" }} /></div>
+      {backLabel&&<BackNav label={backLabel} onBack={goBack} disabled={pending||showInvitation}/>}
       {screen!=="invite"&&<><header className="tv-hero" style={{ position: "relative", overflow: "hidden", padding: "34px 15px 30px", margin: "-12px -15px 24px", borderRadius: 22, background: "radial-gradient(ellipse at 50% -20%, rgba(248,205,132,.28), transparent 65%), linear-gradient(145deg,#18121b 0%,#0b0c14 100%)", border: "1px solid rgba(232,192,123,.45)", boxShadow: "0 14px 36px rgba(0,0,0,.24)", color: "#fff7e8" }}>
         <img src="/images/couronne-prestige.svg" alt="" aria-hidden="true" style={{ display: "block", width: 108, height: 73, objectFit: "contain", margin: "0 auto 12px", filter: "drop-shadow(0 0 5px rgba(240,198,119,.28))" }} />
         <h1 style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontSize: "clamp(34px, 9vw, 49px)", fontWeight: 500, lineHeight: 1.08, letterSpacing: "-.02em", margin: "14px 0 0", color: "#f9e4be", textShadow: "0 2px 22px rgba(238,187,100,.25)" }}>MISS FRANCE <span style={{ display: "block", fontSize: "1.25em", letterSpacing: ".05em" }}>2027</span></h1>
@@ -642,7 +661,6 @@ export default function Login({ setUser }) {
             {!knownPseudo&&pseudoFeedback()}
             <button type="submit" className="group-entry-green" style={greenButton} disabled={rejoinSent||pending||!inviteIdentityReady||(!knownPseudo&&!pseudoReady)||!!knownPseudo&&!multiReady||lobbyGroups.length>=3&&!lobbyGroups.some(g=>g.id===inviteGroup.id)}>{pending?"Inscription en cours…":inviteGroup.rejoinRequired?"Envoyer une demande au créateur":"Rejoindre le groupe"}</button>
             {rejoinSent&&<p role="status" style={{color:"#8fffc1"}}>Demande envoyée au créateur du groupe. Tu conserves tes autres groupes.</p>}
-            <button type="button" className="group-entry-back" disabled={pending} onClick={rejoinSent?backToHome:()=>{setError("");setInviteForm(false);}}>{rejoinSent?"Retour à mes groupes":"Retour à l’invitation"}</button>
           </form>}
           {inviteStatus!=="ok"&&notice(inviteStatus||"Vérification de l’invitation…")}
         </>}
@@ -672,7 +690,6 @@ export default function Login({ setUser }) {
           <input aria-label="Mon pseudo" autoComplete="nickname" maxLength={24} placeholder="Mon pseudo" value={recoveryPseudo} onChange={e=>setRecoveryPseudo(e.target.value)} disabled={pending} style={inputStyle}/>
           <input aria-label="Mot de passe du groupe" type="password" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={128} placeholder="Mot de passe du groupe" value={recoveryInput} onChange={e=>{setRecoveryInput(e.target.value);setError("");}} disabled={pending} style={inputStyle}/>
           <button type="submit" className="group-entry-green" style={greenButton} disabled={pending||!firebaseIdentity}>{pending?"Connexion…":"Se connecter"}</button>
-          <button type="button" className="group-entry-back" disabled={pending} onClick={()=>{setRecoveryInput("");openEntry("join");}}>Retour</button>
         </form>}
         {screen === "join-group" && selectedGroup && <form onSubmit={submitRealGroup} style={{display:"grid",gap:12}}>
           <h2 style={{margin:0,color:"#ffe5ad",fontSize:19}}>Rejoindre {selectedGroup.name}</h2>
@@ -680,7 +697,6 @@ export default function Login({ setUser }) {
           <input type="password" aria-label="Mot de passe du groupe" autoComplete="off" placeholder="Mot de passe du groupe" maxLength={128} value={groupPassword} onChange={e => setGroupPassword(e.target.value)} style={inputStyle}/>
           <button type="submit" className="group-entry-green" style={greenButton} disabled={rejoinSent||pending||(!additionalFlow&&!pseudoReady)||groupPassword.length<6}>{pending?"Inscription en cours…":selectedGroup.rejoinRequired?"Envoyer une demande au créateur":"Intégrer le groupe"}</button>
           {rejoinSent&&<p role="status" style={{color:"#8fffc1"}}>Demande envoyée au créateur du groupe. Tu conserves tes autres groupes.</p>}
-          <button type="button" className="group-entry-back" disabled={pending} onClick={() => {setGroupPassword("");setSelectedGroup(null);setError("");setEntryMode("join");}}>Retour aux résultats</button>
         </form>}
         {screen === "joined-group" && joinedGroup && <>
           <WaitingGroups groups={lobbyGroups.length?lobbyGroups:[{...joinedGroup,members:lobbyMembers}]} buttonStyle={entryButton} onJoin={multiReady?()=>startAdditional("join"):undefined} onCreate={multiReady?()=>startAdditional("create-group"):undefined} onManage={manageSelected} pending={pending||!!lobbyError} locked={groupsLocked}/>
@@ -705,7 +721,6 @@ export default function Login({ setUser }) {
           </label>
           <p style={{fontSize:14,fontWeight:700,color:"#ffe5ad",margin:0,lineHeight:1.5}}>Crée un mot de passe qui sera partagé avec tes amis. <strong style={{display:"block",color:"#ffcf99",fontWeight:900}}>⚠ N’utilise pas de mot de passe personnel.</strong></p>
           <button type="submit" className="group-entry-green" style={greenButton} disabled={pending||!firebaseIdentity||!nameReady||(!additionalFlow&&!pseudoReady)||creatorPassword.length<6}>{pending?"Création…":"Créer mon groupe"}</button>
-          <button type="button" className="group-entry-back" disabled={pending} onClick={()=>{setCreatorPassword("");if(additionalFlow){setAdditionalFlow(false);openEntry("joined-group");}else openEntry("manage");}}>Retour</button>
         </form>}
         {(screen === "creator-confirm" || screen === "creator-dashboard") && ownerGroup && <>
           <p style={{fontSize:12,color:"#78ffbd",margin:0}}>Groupe enregistré</p>
@@ -736,11 +751,9 @@ export default function Login({ setUser }) {
         </>}
         {lobbyGroup&&firebaseIdentity&&<MultiGroupChat user={{uid:firebaseIdentity,pseudo:lobbyGroup.pseudo}} groups={lobbyGroups.length?lobbyGroups:[lobbyGroup]} request={groupRequest}/>}
         {lobbyGroup&&lobbyError&&<p role="alert" style={{color:"#ffd0cf"}}>{lobbyError}</p>}
-        {screen !== "home" && screen !== "joined-group" && !(screen==="invite"&&inviteForm) && <button type="button" className="group-entry-back" disabled={pending} onClick={backToHome} style={{background:"transparent",border:0,color:"#c6d3ee",fontSize:14,padding:8,cursor:"pointer"}}>{additionalFlow||["creator-confirm","creator-dashboard"].includes(screen)||invitation&&knownPseudo?"Retour à mes groupes":"Retour à l’accueil"}</button>}
         {error && <p role="alert" style={{color:"#ffd0cf",margin:0}}>{error}</p>}
       </div>
       {screen!=="invite" && demoLoaded && demoEnabled && <div className="demo-entry-link" style={{ textAlign: "center", padding: "25px 10px 0" }}><button type="button" onClick={() => navigate("/demo")} style={{ background: "linear-gradient(110deg,#143b87,#2862bb)", border: "2px solid #dfbe7b", borderRadius: 15, boxShadow: "0 0 18px rgba(39,131,255,.45),0 0 14px rgba(246,198,102,.3)", color: "white", padding: "15px 24px", fontSize: 16, fontWeight: 800 }}>✦ ESSAYER LA DÉMO · SANS INSCRIPTION ✦</button></div>}
-      {screen==="joined-group"&&joinedGroup&&<button type="button" className="waiting-return" disabled={pending} onClick={backToHome}>Retour à l’accueil</button>}
       {screen!=="invite"&&<footer style={{ textAlign: "center", margin: "38px auto 0", padding: "12px 0 20px" }}>
         {window.location.origin===TEST_ORIGIN&&<div style={{display:"grid",justifyItems:"center",gap:9,marginBottom:14}}>
           {simulatedPlayerApp&&<p role="status" style={{color:"#ffd49c",fontSize:13,margin:0}}>Session de joueur simulé · {firebaseIdentity?("Identité "+firebaseIdentity.slice(0,8)):"Authentification en cours…"}</p>}

@@ -5,6 +5,7 @@ import Player from "./Player";
 import Waiting from "./Waiting";
 import FinalShow from "../components/FinaleOverlay";
 import ChatBubble from "../components/ChatBubble";
+import BackNav from "../components/BackNav";
 import {DEMO_USER,QUALIFIED,FINALISTS,demoRecords,demoResult,demoVote,memoryDraftStore} from "./demoModel.mjs";
 
 // The real presentation is shared. Every demo action and draft stays in memory.
@@ -43,7 +44,7 @@ export default function Demo(){
     <strong style={{letterSpacing:".1em"}}>MODE DÉMO · TOUR {tour}</strong>
     <p style={{fontSize:13,margin:"5px 0 10px",color:"#e0e8ff"}}>Joueurs et résultats fictifs · aucun vote réel enregistré.</p>
     {waiting&&<button type="button" onClick={advance} style={{width:"100%",minHeight:48,border:"2px solid #46ff9b",borderRadius:12,background:"linear-gradient(135deg,#008743,#00a854)",color:"#fff",fontSize:16,fontWeight:800,marginBottom:8}}>{tour===3?"Découvrir le show final":"Passer au tour "+(tour+1)}</button>}
-    <button type="button" onClick={exit} style={{background:"transparent",border:0,color:"#c6d3ee",fontSize:13,boxShadow:"none",minHeight:36}}>Retour à l’accueil</button>
+    <BackNav label="Retour au menu" onBack={exit} embedded/>
   </section>
   {waiting?<Waiting user={DEMO_USER} demo/>:<Player key={run+":"+tour} user={DEMO_USER} demo demoDraftStores={drafts.current} onVoteComplete={afterVote} onDemoExit={exit}/>}
   <ChatBubble user={DEMO_USER} demoMessages={messages} groupName={DEMO_USER.groupName} onDemoSend={text=>setMessages(old=>[...old,{author:DEMO_USER.pseudo,text,date:Date.now()}])}/>

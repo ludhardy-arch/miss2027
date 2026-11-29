@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import "./InvitationPreview.css";
+import BackNav from "./BackNav";
 import {richInvitationLink} from "./invitationImage.mjs";
 export default function InvitationPreview({group,load,onClose}){
  const [card,setCard]=useState(null),[passwordRequired,setPasswordRequired]=useState(false),[password,setPassword]=useState("");
@@ -39,7 +40,7 @@ export default function InvitationPreview({group,load,onClose}){
   }catch{sharing.current=false;setStatus("Partage indisponible sur cet appareil.");setFallback(true);}
  }
  return createPortal(<div className="miss-invite-overlay"><section className="miss-invite-panel miss-invite-menu" role="dialog" aria-modal="true" aria-label="Inviter mes amis" tabIndex={-1} ref={panel} onKeyDown={e=>{if(e.key==="Escape")onClose();}}>
-  <header className="miss-invite-top"><h2>Inviter mes amis</h2><button className="miss-invite-close" type="button" onClick={onClose} aria-label="Fermer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <BackNav label="Retour à mon groupe" onBack={onClose} embedded/><header className="miss-invite-top"><h2>Inviter mes amis</h2></header>
   <div className="miss-invite-capacity"><strong>♟ {count} participant{count>1?"s":""} sur 30</strong><div className="miss-invite-track" role="progressbar" aria-valuemin={0} aria-valuemax={30} aria-valuenow={count}><i style={{width:(count/30*100)+"%"}}/></div><span>{remaining?remaining+" place"+(remaining>1?"s":"")+" encore disponible"+(remaining>1?"s":""):"Groupe complet"}</span></div>
   {group.locked&&<p className="miss-invite-error">Les inscriptions sont fermées.</p>}
   {busy&&!blocked&&<p role="status" className="miss-invite-hint">Préparation de l’invitation…</p>}

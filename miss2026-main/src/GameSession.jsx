@@ -9,6 +9,7 @@ import Waiting from "./pages/Waiting";
 import MultiGroupChat from "./components/MultiGroupChat";
 import FinalShow from "./components/FinaleOverlay";
 import GroupShowMenu from "./components/GroupShowMenu";
+import BackNav from "./components/BackNav";
 
 
 const API="https://miss2027-test-api.onrender.com";
@@ -74,12 +75,12 @@ export default function GameSession({user,setUser,waiting}){
    setView(old=>old?.gameId===view.gameId?{...old,ownVote:{...old.ownVote,["tour"+tour]:selection,...(tour===1?{favorite}:{})}}:old);
    await refresh();
  }
- if(!view)return <main className="tv-page"><p role="status">{failure||"Connexion à ton groupe…"}</p>{failure&&<button onClick={()=>void refresh()}>Réessayer</button>}<button onClick={leave}>Retour à l’accueil</button></main>;
+ if(!view)return <main className="tv-page"><p role="status">{failure||"Connexion à ton groupe…"}</p>{failure&&<button onClick={()=>void refresh()}>Réessayer</button>}<BackNav label="Retour à mes groupes" onBack={leave}/></main>;
  const finals=view.finals||[];const selectedFinal=finals.find(f=>f.group.id===showGroup);
  const context={...national,tour:view.tour,votesOpen:view.votesOpen&&!failure,adminSelections:view.adminSelections,gameId:view.gameId,players:{[user.pseudo]:view.ownVote},groupTrend:view.trend,updateFirstRoundWithFavorite:(_pseudo,selection,favorite)=>vote(1,selection,favorite),updatePlayerVote:(_pseudo,tour,selection)=>vote(tour,selection)};
  return <AppContext.Provider value={context}>
    {failure&&<p role="alert" style={{textAlign:"center",color:"#ffb3b3"}}>{failure} <button onClick={()=>void refresh()}>Réessayer</button></p>}
-   {view.finaleStarted?(view.final?(finals.length>1&&!selectedFinal?<GroupShowMenu groups={finals.map(f=>f.group)} showKeyPrefix={"miss2027-show-"+view.final.version+"-"+user.uid+"-"} onSelect={id=>{try{sessionStorage.removeItem("miss2027-show-"+view.final.version+"-"+user.uid+"-"+id);}catch{}setShowGroup(id);}}/>:<><FinalShow key={selectedFinal?.group.id||view.group.id} frozenRanking={(selectedFinal||view.final).local} national={selectedFinal||view.final} groupName={selectedFinal?.group.name||view.group.name} showKey={"miss2027-show-"+view.final.version+"-"+user.uid+(finals.length>1?"-"+selectedFinal.group.id:"")}/>{finals.length>1&&<button type="button" onClick={()=>setShowGroup(null)} style={{position:"fixed",top:"max(8px,env(safe-area-inset-top))",right:8,zIndex:2147483647,width:"auto",padding:"9px 13px",minHeight:38,fontSize:13}}>Mes autres résultats</button>}</>):<main className="tv-page tv-show-v3"><h2>Le show final arrive !</h2><p>Résultats en attente.</p><button onClick={()=>void refresh()}>Actualiser</button></main>):waiting?<Waiting user={user}/>:<Player user={user} setUser={setUser}/>}
+   {view.finaleStarted?(view.final?(finals.length>1&&!selectedFinal?<GroupShowMenu groups={finals.map(f=>f.group)} showKeyPrefix={"miss2027-show-"+view.final.version+"-"+user.uid+"-"} onSelect={id=>{try{sessionStorage.removeItem("miss2027-show-"+view.final.version+"-"+user.uid+"-"+id);}catch{}setShowGroup(id);}}/>:<><FinalShow key={selectedFinal?.group.id||view.group.id} frozenRanking={(selectedFinal||view.final).local} national={selectedFinal||view.final} groupName={selectedFinal?.group.name||view.group.name} showKey={"miss2027-show-"+view.final.version+"-"+user.uid+(finals.length>1?"-"+selectedFinal.group.id:"")}/>{finals.length>1&&<BackNav label="Retour à mes résultats" onBack={()=>setShowGroup(null)} overlay/>}</>):<main className="tv-page tv-show-v3"><h2>Le show final arrive !</h2><p>Résultats en attente.</p><button onClick={()=>void refresh()}>Actualiser</button></main>):waiting?<><BackNav label="Retour à mes groupes" onBack={leave}/><Waiting user={user}/></>:<Player user={user} setUser={setUser} onReturnToGroups={leave}/>}
    {!view.finaleStarted&&<MultiGroupChat user={user} groups={view.groups||[view.group]} request={request}/>}
  </AppContext.Provider>;
 }

@@ -10,6 +10,6 @@
     "test": "node --test registration.test.mjs reset.test.mjs game.test.mjs chat.test.mjs management.test.mjs feedback.test.mjs"
   },
   "dependencies": {
-    "firebase-admin": "13.4.0"
+    "firebase-admin": "^13.10.0"
   }
 }

@@ -7,7 +7,6 @@ import "./AdminRegie.css";
 
 import { CANDIDATES } from "../data/candidates";
 import { auth,adminSession } from "../firebase";
-import {testPlayerUrl} from "../testPlayerSession.mjs";
 import ChatBubble from "../components/ChatBubble";
 import ConsumptionPanel from "../components/ConsumptionPanel";
 import PublicInvitation from "../components/PublicInvitation";
@@ -144,9 +143,9 @@ export default function Admin({ user, setUser }) {
   }
   async function adminRequest(path,body){
     const current=auth.currentUser;
-    if(!adminSession||window.location.origin!=="https://miss2027-test.onrender.com"||!current||current.uid!==import.meta.env.VITE_ADMIN_UID)throw Error("Action réservée à la régie test.");
+    if(!adminSession||window.location.origin!=="https://miss2027.onrender.com"||!current||current.uid!==import.meta.env.VITE_ADMIN_UID)throw Error("Action réservée à la régie.");
     const token=await current.getIdToken();
-    const res=await fetch("https://miss2027-test-api.onrender.com"+path,{method:body===undefined?"GET":"POST",headers:{Authorization:"Bearer "+token,...(body===undefined?{}:{"Content-Type":"application/json"})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(45000),cache:"no-store"});
+    const res=await fetch("https://miss2027-api.onrender.com"+path,{method:body===undefined?"GET":"POST",headers:{Authorization:"Bearer "+token,...(body===undefined?{}:{"Content-Type":"application/json"})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(45000),cache:"no-store"});
     const data=await res.json();
     if(!res.ok)throw Error(({close_votes_first:"Ferme les votes avant de valider.",game_closed:"Active d’abord l’ouverture du jeu.",game_changed:"La partie a changé.",round_changed:"Le tour a changé.",invalid_vote:"Sélection officielle non valide.",invalid_member:"Ce joueur ne fait plus partie de ce groupe.",invalid_group:"Ce groupe n’existe plus.",membership_locked:"Suppression impossible après le début des votes. Remets d’abord le jeu à zéro.",confirmation_required:"Confirmation manquante.",group_delete_not_verified:"La suppression du groupe n’a pas pu être confirmée.",reset_not_verified:"La suppression n’a pas pu être vérifiée.",game_finished:"Les résultats sont déjà publiés.",votes_closed:"Les votes sont fermés.",already_voted:"Ce joueur a déjà validé son vote.",reminder_not_verified:"Le rappel n’a pas pu être confirmé.",clear_alert_not_verified:"L’effacement de l’alerte n’a pas pu être confirmé."})[data.error]||"Serveur de la régie indisponible.");
     return data;
@@ -194,14 +193,14 @@ export default function Admin({ user, setUser }) {
     setResetBusy(true);setResetFeedback("");
     try{
       const current=auth.currentUser;
-      if(!adminSession||window.location.origin!=="https://miss2027-test.onrender.com"||!current||current.uid!==import.meta.env.VITE_ADMIN_UID)throw Error("Action réservée à la régie test.");
+      if(!adminSession||window.location.origin!=="https://miss2027.onrender.com"||!current||current.uid!==import.meta.env.VITE_ADMIN_UID)throw Error("Action réservée à la régie.");
       const token=await current.getIdToken();
-      const response=await fetch("https://miss2027-test-api.onrender.com/admin/reset",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({kind:resetKind,confirmation:resetConfirmation,confirmed:true}),signal:AbortSignal.timeout(90000),cache:"no-store"});
+      const response=await fetch("https://miss2027-api.onrender.com/admin/reset",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({kind:resetKind,confirmation:resetConfirmation,confirmed:true}),signal:AbortSignal.timeout(90000),cache:"no-store"});
       const result=await response.json();
       if(!response.ok){
         const labels={votes_open:"votes ouverts",finale:"finale lancée",round:"tour déjà avancé",votes_exist:"votes enregistrés",official_selections:"sélections officielles enregistrées",results_exist:"résultats existants"};
         const why=(result.reasons||[]).map(code=>labels[code]||code).join(", ");
-        const messages={reset_not_verified:"Impossible de confirmer la suppression dans Firebase.",conflict:"Conflit de données : aucune confirmation de suppression.",reset_game_first:"Remets d’abord le jeu à zéro avant de supprimer les inscriptions.",admin_required:"Compte administrateur non autorisé.",room_not_initialized:"La régie n’est pas encore initialisée.",too_many_requests:"Réessaie dans une minute.",test_registration_disabled:"Serveur test indisponible."};
+        const messages={reset_not_verified:"Impossible de confirmer la suppression dans Firebase.",conflict:"Conflit de données : aucune confirmation de suppression.",reset_game_first:"Remets d’abord le jeu à zéro avant de supprimer les inscriptions.",admin_required:"Compte administrateur non autorisé.",room_not_initialized:"La régie n’est pas encore initialisée.",too_many_requests:"Réessaie dans une minute.",production_registration_disabled:"Serveur indisponible."};
         throw Error((messages[result.error]||"Réinitialisation refusée.")+(why?" ("+why+")":""));
       }
       if(result.kind!==resetKind||!result.gameId||result.verified!==true||(resetKind==="game"&&result.remaining?.entered!==0)||(resetKind==="registrations"&&(result.remaining?.groups!==0||result.remaining?.players!==0)))throw Error("Réponse inattendue : vérifie les données avant de recommencer.");
@@ -400,7 +399,6 @@ export default function Admin({ user, setUser }) {
         <div className="regie-header-right"><span className="regie-live">● LIVE</span><button type="button" className="regie-logout" disabled={loggingOut} onClick={handleLogout}>↪ {loggingOut?"Déconnexion…":"Se déconnecter"}</button></div>
       </header>
 
-      <div style={{textAlign:"right",margin:"10px 0"}}><button type="button" onClick={()=>{const url=testPlayerUrl(window.location.href,crypto.randomUUID());if(url)window.open(url,"_blank","noopener,noreferrer");}} style={{fontSize:13,padding:"10px 14px"}}>＋ Simuler un nouveau joueur</button></div>
       <PublicInvitation/>
       {alertRooms.length>0&&<div className="regie-chat-alerts" role="alert">{alertRooms.map(g=><button type="button" key={g.id} className="regie-chat-alert-button" onClick={()=>openAlertRoom(g.id)}>⚠ ALERTE CHAT · {g.name} ({g.count})</button>)}</div>}
       {alertError&&<p role="alert" style={{color:"#ffb3b3"}}>Suivi des alertes indisponible : {alertError} <button type="button" onClick={()=>void loadAlerts()}>Réessayer</button></p>}

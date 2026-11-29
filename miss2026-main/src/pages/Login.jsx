@@ -2,7 +2,7 @@ import React, { useContext, useState, useEffect, useRef } from "react";
 import { AppContext } from "../context/AppContext";
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { auth, simulatedPlayerApp } from "../firebase";
-import {TEST_ORIGIN,testPlayerUrl,adminSessionUrl,playerSessionKey} from "../testPlayerSession.mjs";
+import {adminSessionUrl,playerSessionKey} from "../testPlayerSession.mjs";
 import MultiGroupChat from "../components/MultiGroupChat";
 import RulesToggle from "../components/RulesToggle";
 import InvitationPreview from "../components/InvitationPreview";
@@ -26,11 +26,11 @@ function getRemainingTime() {
 }
 
 
-const GROUP_API="https://miss2027-test-api.onrender.com";
-const groupErrors={player_removed:"La régie a retiré ton inscription du concours.",recovery_invalid:"Pseudo ou mot de passe du groupe incorrect.",creation_not_verified:"La création du groupe n’a pas pu être confirmée. Réessaie de retrouver ton groupe.",group_name_taken:"Nom du groupe déjà pris. Choisis-en un autre.",group_full:"Ce groupe est complet (30 participants maximum).",pseudo_taken:"Pseudo déjà pris. Choisis-en un autre.",membership_locked:"Le concours a commencé : les groupes sont figés.",invalid_member:"Ce participant ne peut pas être retiré.",not_registered:"Ton inscription est introuvable. Retourne à l’accueil.",game_unavailable:"Le concours n’est pas encore initialisé.",game_finished:"Le concours est terminé.",public_closed:"Les connexions sont fermées par la régie. Patiente dans ton groupe.",admin_cannot_register:"Utilise une autre session pour jouer : ce compte est réservé à la régie.",registration_reset:"Les inscriptions viennent d’être réinitialisées. Recommence.",owner_required:"Seul le créateur reconnu sur son navigateur peut gérer ce groupe.",already_member:"Tu appartiens déjà à un groupe.",group_limit:"Tu as déjà atteint la limite de trois groupes.",group_or_password_invalid:"Groupe indisponible ou mot de passe incorrect.",invalid_password:"Mot de passe incorrect.",invitation_changed:"Ce lien a été remplacé ou désactivé. Prépare un nouveau lien.",invitation_unavailable:"Invitation temporairement indisponible. Contacte la régie.",unavailable:"Les inscriptions à ce groupe sont fermées.",too_many_requests:"Trop de tentatives. Réessaie dans une minute.",chat_busy:"Chat temporairement ralenti pour préserver les votes.",chat_budget_pause:"Chat temporairement ralenti pour préserver les votes.",server_busy:"Serveur occupé. Réessaie dans un instant.",test_registration_disabled:"Le serveur d’inscription est en cours de préparation.",invalid_token:"Ta session a expiré. Actualise la page.",invalid_fields:"Vérifie le pseudo et le mot de passe."};
+const GROUP_API="https://miss2027-api.onrender.com";
+const groupErrors={player_removed:"La régie a retiré ton inscription du concours.",recovery_invalid:"Pseudo ou mot de passe du groupe incorrect.",creation_not_verified:"La création du groupe n’a pas pu être confirmée. Réessaie de retrouver ton groupe.",group_name_taken:"Nom du groupe déjà pris. Choisis-en un autre.",group_full:"Ce groupe est complet (30 participants maximum).",pseudo_taken:"Pseudo déjà pris. Choisis-en un autre.",membership_locked:"Le concours a commencé : les groupes sont figés.",invalid_member:"Ce participant ne peut pas être retiré.",not_registered:"Ton inscription est introuvable. Retourne à l’accueil.",game_unavailable:"Le concours n’est pas encore initialisé.",game_finished:"Le concours est terminé.",public_closed:"Les connexions sont fermées par la régie. Patiente dans ton groupe.",admin_cannot_register:"Utilise une autre session pour jouer : ce compte est réservé à la régie.",registration_reset:"Les inscriptions viennent d’être réinitialisées. Recommence.",owner_required:"Seul le créateur reconnu sur son navigateur peut gérer ce groupe.",already_member:"Tu appartiens déjà à un groupe.",group_limit:"Tu as déjà atteint la limite de trois groupes.",group_or_password_invalid:"Groupe indisponible ou mot de passe incorrect.",invalid_password:"Mot de passe incorrect.",invitation_changed:"Ce lien a été remplacé ou désactivé. Prépare un nouveau lien.",invitation_unavailable:"Invitation temporairement indisponible. Contacte la régie.",unavailable:"Les inscriptions à ce groupe sont fermées.",too_many_requests:"Trop de tentatives. Réessaie dans une minute.",chat_busy:"Chat temporairement ralenti pour préserver les votes.",chat_budget_pause:"Chat temporairement ralenti pour préserver les votes.",server_busy:"Serveur occupé. Réessaie dans un instant.",production_registration_disabled:"Le serveur d’inscription est en cours de préparation.",invalid_token:"Ta session a expiré. Actualise la page.",invalid_fields:"Vérifie le pseudo et le mot de passe."};
 
 async function groupRequest(path,body) {
-  if(window.location.origin!=="https://miss2027-test.onrender.com")throw Error("Ce service est réservé au site test.");
+  if(window.location.origin!=="https://miss2027.onrender.com")throw Error("Ce service est réservé au site officiel.");
   const user=auth.currentUser;
   if(!user)throw Error("Connexion en cours. Réessaie dans quelques instants.");
   const token=await user.getIdToken();
@@ -496,10 +496,6 @@ export default function Login({ setUser }) {
     </button>;
   }
 
-  function openTestPlayer(){
-    const url=testPlayerUrl(window.location.href,crypto.randomUUID());
-    if(url)window.open(url,"_blank","noopener,noreferrer");
-  }
 
   return (
     <div className="tv-login-shell tv-show-v3"><div className="tv-entry-stage" aria-hidden="true"><img className="tv-stage-crown" src="/images/couronne-prestige.svg" alt="" aria-hidden="true" style={{ width: "clamp(130px, 32vw, 195px)", height: "auto", objectFit: "contain", filter: "drop-shadow(0 0 8px rgba(238,190,107,.35))" }} /></div>
@@ -758,12 +754,6 @@ export default function Login({ setUser }) {
       {screen==="home"&&<PublicInvitation/>}
       {screen!=="invite" && demoLoaded && demoEnabled && <div className="demo-entry-link" style={{ textAlign: "center", padding: "25px 10px 0" }}><button type="button" onClick={() => navigate("/demo")} style={{ background: "linear-gradient(110deg,#143b87,#2862bb)", border: "2px solid #dfbe7b", borderRadius: 15, boxShadow: "0 0 18px rgba(39,131,255,.45),0 0 14px rgba(246,198,102,.3)", color: "white", padding: "15px 24px", fontSize: 16, fontWeight: 800 }}>✦ ESSAYER LA DÉMO · SANS INSCRIPTION ✦</button></div>}
       {screen!=="invite"&&<footer style={{ textAlign: "center", margin: "38px auto 0", padding: "12px 0 20px" }}>
-        {window.location.origin===TEST_ORIGIN&&<div style={{display:"grid",justifyItems:"center",gap:9,marginBottom:14}}>
-          {simulatedPlayerApp&&<p role="status" style={{color:"#ffd49c",fontSize:13,margin:0}}>Session de joueur simulé · {firebaseIdentity?("Identité "+firebaseIdentity.slice(0,8)):"Authentification en cours…"}</p>}
-          <button type="button" onClick={openTestPlayer} disabled={pending} style={{background:"rgba(255,255,255,.06)",border:"1px dashed #9ba8c8",borderRadius:10,color:"#dce6ff",fontSize:13,padding:"9px 14px"}}>＋ Simuler un nouveau joueur</button>
-          <p style={{color:"#9ba8c8",fontSize:12,margin:0}}>Ouvre un autre onglet sans modifier ton joueur actuel.</p>
-          {simulatedPlayerApp&&<a href={TEST_ORIGIN+"/#/login"} style={{color:"#c6d3ee",fontSize:12}}>Revenir à ma session normale</a>}
-        </div>}
         {!simulatedPlayerApp&&<a href={adminSessionUrl(window.location.href)} target="_blank" rel="noopener noreferrer" style={{color:"#9ba8c8",fontSize:12,textDecoration:"underline",textUnderlineOffset:3}}>Administrateur</a>}
       </footer>}
     </div>

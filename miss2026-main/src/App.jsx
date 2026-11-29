@@ -58,8 +58,8 @@ function RouterContent() {
         if(!current())return;
         let retryable=true;
         try{
-          if(window.location.origin!=="https://miss2027-test.onrender.com"){
-            retryable=false;throw Error("Origine test invalide.");
+          if(window.location.origin!=="https://miss2027.onrender.com"){
+            retryable=false;throw Error("Origine officielle invalide.");
           }
           const token=await firebaseUser.getIdToken(forceToken);
           if(!current())return;
@@ -67,7 +67,7 @@ function RouterContent() {
           const requestController=controller;
           const timeout=setTimeout(()=>requestController.abort(),45000);
           let res;
-          try{res=await fetch("https://miss2027-test-api.onrender.com/groups/me",{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:requestController.signal});}finally{clearTimeout(timeout);}
+          try{res=await fetch("https://miss2027-api.onrender.com/groups/me",{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:requestController.signal});}finally{clearTimeout(timeout);}
           if(!current())return;
           if(!res.ok){
             if(res.status===401&&!forceToken)forceToken=true;

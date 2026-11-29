@@ -71,6 +71,6 @@ export function richInvitationLink(original){
  const link=new URL(original);
  const match=/^#\/login\?invite=([a-f0-9]{64})$/.exec(link.hash);
  if(!match||!["https:","http:"].includes(link.protocol))throw Error("Lien d’invitation invalide");
- if(link.origin==="https://miss2027-test.onrender.com")return "https://miss2027-test-api.onrender.com/invitation/v3/"+match[1];
+ if(link.origin==="https://miss2027.onrender.com")return "https://miss2027-api.onrender.com/invitation/v3/"+match[1];
  return new URL("/invitation.html?invite="+match[1],link.origin).href;
 }

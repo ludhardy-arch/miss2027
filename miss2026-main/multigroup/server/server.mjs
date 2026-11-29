@@ -155,10 +155,10 @@ async function check(label,work){
 }
 async function verifyTestFirebase(){
   await Promise.all([
-    check("auth",async()=>{await auth.listUsers(1);}),
+    check("auth",async()=>{const admin=await auth.getUser(ADMIN_UID);if(admin.disabled||!admin.providerData.some(p=>p.providerId==="google.com"))throw Error("production_admin_not_verified");}),
     check("databaseRead",async()=>{await registry.get();}),
     check("databaseWrite",async()=>{
-      const ref=getDatabase(app).ref("_testDiagnostics/"+randomUUID());
+      const ref=getDatabase(app).ref("_productionDiagnostics/"+randomUUID());
       try{
         await ref.set({productionDiagnostic:true});
         if((await ref.get()).val()?.productionDiagnostic!==true)throw Error("verification_failed");

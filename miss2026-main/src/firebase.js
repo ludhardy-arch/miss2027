@@ -13,7 +13,8 @@ const firebaseConfig = {
   appId: "1:1094478454572:web:eeb7973e0adb4648859689"
 };
 
-// Production project only. Never accept test credentials.
+// Production project only. Never accept test credentials or run on a test URL.
+if (window.location.origin !== "https://miss2027.onrender.com") throw Error("Origine de production interdite.");
 if (firebaseConfig.projectId !== "miss2027" || firebaseConfig.databaseURL !== "https://miss2027-default-rtdb.europe-west1.firebasedatabase.app") throw Error("Configuration Firebase officielle invalide.");
 if (!/^[a-zA-Z0-9_-]{1,128}$/.test(import.meta.env.VITE_ADMIN_UID||"")) throw Error("Régie officielle : UID administrateur manquant.");
 

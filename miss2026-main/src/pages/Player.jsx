@@ -1,6 +1,8 @@
 // src/pages/Player.jsx
 
-import React, { useContext, useState, useEffect } from "react";
+import React, { useContext, useState, useEffect, useLayoutEffect, useRef } from "react";
+import {createPortal} from "react-dom";
+import "./VoteBanner.css";
 import { AppContext } from "../context/AppContext";
 import { useNavigate } from "react-router-dom";
 
@@ -14,16 +16,7 @@ import BackNav from "../components/BackNav";
 import {draftKeys,readSaved,writeSaved,sanitizeDraft} from "../sessionRecovery.mjs";
 const draftStorage=()=>{const stores=[];try{stores.push(window.localStorage);}catch{}try{stores.push(window.sessionStorage);}catch{}return stores;};
 
-// Animation bannière votes ouverts
-const votePulseKeyframes = `
-@keyframes votePulse {
-  0% { transform: scale(1); box-shadow: 0 0 10px rgba(0,255,120,0.6); }
-  50% { transform: scale(1.03); box-shadow: 0 0 20px rgba(0,255,180,0.9); }
-  100% { transform: scale(1); box-shadow: 0 0 10px rgba(0,255,120,0.6); }
-}
-`;
-
-export default function Player({ user, setUser, demo = false, demoDraftStores = [], onVoteComplete, onDemoExit, onReturnToGroups }) {
+export default function Player({ user, setUser, demo = false, demoDraftStores = [], onVoteComplete, onDemoExit, onReturnToGroups, demoHeader = null }) {
   const {
     tour,
     votesOpen,
@@ -58,16 +51,26 @@ export default function Player({ user, setUser, demo = false, demoDraftStores = 
   const [favorite, setFavorite] = useState(null);
   const [ranking, setRanking] = useState({});
   const [showVoteBanner, setShowVoteBanner] = useState(true);
+  const bannerRef=useRef(null);
+  const [bannerHeight,setBannerHeight]=useState(0);
+  const bannerVisible=!votesOpen||showVoteBanner;
   const [showVoteRules,setShowVoteRules]=useState(false);
   const [votePending, setVotePending] = useState(false);
   const [voteFeedback, setVoteFeedback] = useState("");
   const [loadedDraftKey, setLoadedDraftKey] = useState(null);
 
-  // Bannière votes ouverts réapparait à chaque tour
-  useEffect(() => {
-    setShowVoteBanner(true);
-    setShowVoteRules(false);
-  }, [tour]);
+  // Réarmer à chaque fermeture/réouverture et à chaque nouveau tour.
+  useLayoutEffect(() => {setShowVoteBanner(true);}, [votesOpen,tour,gameId]);
+  useEffect(() => {setShowVoteRules(false);}, [tour]);
+  useLayoutEffect(()=>{
+    const el=bannerRef.current;
+    if(!el){setBannerHeight(0);return;}
+    const measure=()=>setBannerHeight(Math.ceil(el.getBoundingClientRect().height));
+    measure();
+    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(measure):null;
+    observer?.observe(el);window.addEventListener("resize",measure);
+    return()=>{observer?.disconnect();window.removeEventListener("resize",measure);};
+  },[bannerVisible,votesOpen,tour]);
 
 
   const playerData = players[user.pseudo] || {};
@@ -257,75 +260,25 @@ export default function Player({ user, setUser, demo = false, demoDraftStores = 
 
   return (
     <div className="tv-page tv-vote-page tv-show-v3">
-      <style>{votePulseKeyframes}</style>
-
-      {/* ⭐ Bannière votes ouverts */}
-      {votesOpen && showVoteBanner && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            background: "linear-gradient(135deg, #0f0, #32cd32)",
-            color: "#003300",
-            fontWeight: "bold",
-            padding: "15px 20px",
-            textAlign: "center",
-            fontSize: 18,
-            zIndex: 9999,
-            animation: "votePulse 2s infinite",
-          }}
-        >
-          📢 <b>Les votes sont ouverts !!!</b>
-          <br />
-          {demo?"Dans la démo, prends le temps de faire tes choix.":"Le temps limite est le même qu'à la télé."}
-          <br />
-          <button
-            onClick={() => setShowVoteBanner(false)}
-            style={{
-              marginTop: 10,
-              background: "white",
-              color: "green",
-              border: "none",
-              padding: "6px 14px",
-              borderRadius: 8,
-              cursor: "pointer",
-              fontWeight: "bold",
-            }}
-          >
-            J’ai compris
-          </button>
-        </div>
-      )}
-
-      {!demo&&onReturnToGroups&&<BackNav label="Retour à mes groupes" onBack={onReturnToGroups} disabled={votePending} topOffset={!votesOpen?92:showVoteBanner?160:0}/>}
-      <header className="tv-show-header"><span className="tv-kicker">✦ MISS FRANCE 2027 · LE GRAND SHOW ✦</span><h1>À VOUS DE JOUER</h1><p><strong>{user.pseudo}</strong></p><div className="tv-tour-tag">{subtitle}</div></header>
-
-      {/* ⭐ Bannière votes fermés */}
-      {!votesOpen && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            zIndex: 9999,
-            padding: "15px 20px",
-            background: "linear-gradient(135deg, #d60013, #fc2445)",
-            color: "white",
-            textAlign: "center",
-            fontWeight: "bold",
-            fontSize: 18,
-            boxShadow: "0 0 22px rgba(255,30,65,0.75)",
-          }}
-        >
-          <div>LES VOTES SONT FERMÉS</div>
-          <div style={{ fontSize: 15, marginTop: 4 }}>
-            Patientez que Ludo ouvre les votes.
+      {bannerVisible&&createPortal(<div key={votesOpen?"open":"closed"} ref={bannerRef} className={"miss-vote-banner-wrap "+(votesOpen?"is-open":"is-closed")}>
+        {votesOpen?<div className="miss-vote-banner miss-vote-banner-open" role="status" aria-live="polite">
+          <div className="miss-vote-banner-row">
+            <span className="miss-vote-banner-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4 4L19 6"/></svg></span>
+            <div className="miss-vote-banner-copy"><span className="miss-vote-banner-live">● EN DIRECT</span><strong>Les votes sont ouverts !</strong></div>
           </div>
-        </div>
-      )}
+          <p>{demo?"Dans la démo, prends le temps de faire tes choix.":"Le temps limite est le même qu'à la télé."}</p>
+          <button type="button" onClick={()=>setShowVoteBanner(false)}>J’ai compris</button>
+        </div>:<div className="miss-vote-banner miss-vote-banner-closed" role="status" aria-live="polite">
+          <div className="miss-vote-banner-row">
+            <span className="miss-vote-banner-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V6a4 4 0 0 1 8 0v4M12 14v3"/></svg></span>
+            <div className="miss-vote-banner-copy"><strong>VOTES FERMÉS</strong><span>Patientez encore un instant…</span></div>
+          </div>
+        </div>}
+      </div>,document.body)}
+      {bannerVisible&&<div aria-hidden="true" style={{height:"env(safe-area-inset-top, 0px)"}}/>}
+      {!demo&&onReturnToGroups?<BackNav label="Retour à mes groupes" onBack={onReturnToGroups} disabled={votePending} topOffset={bannerVisible?bannerHeight+8:0}/>:bannerVisible?<div aria-hidden="true" style={{height:bannerHeight+8}}/>:null}
+      {demoHeader}
+      <header className="tv-show-header"><span className="tv-kicker">✦ MISS FRANCE 2027 · LE GRAND SHOW ✦</span><h1>À VOUS DE JOUER</h1><p><strong>{user.pseudo}</strong></p><div className="tv-tour-tag">{subtitle}</div></header>
 
       {/* ⭐ Légende */}
       <div

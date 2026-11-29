@@ -1,0 +1,21 @@
+.miss-vote-banner-wrap{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;z-index:9999;pointer-events:none;box-sizing:border-box;font-family:inherit}
+.miss-vote-banner-wrap.is-open{padding:8px 12px 3px}
+.miss-vote-banner{position:relative;box-sizing:border-box;color:white;pointer-events:auto;text-align:center}
+.miss-vote-banner-row{display:flex;justify-content:center;align-items:center;gap:13px}
+.miss-vote-banner-icon{flex:none;width:39px;height:39px;box-sizing:border-box;display:grid;place-items:center;border-radius:50%}
+.miss-vote-banner-icon svg{width:23px;height:23px}
+.miss-vote-banner-copy{display:grid;gap:4px;text-align:left;min-width:0;line-height:1.22}
+.miss-vote-banner-copy strong{font-size:clamp(16px,4.8vw,22px);font-weight:850;color:inherit}
+.miss-vote-banner-closed{padding:15px 10px;background:linear-gradient(112deg,#530b20,#a71c36 50%,#680c26);border-top:1px solid #ff8297;border-bottom:2px solid #fa5375;box-shadow:0 5px 23px #ed29464a;overflow:hidden}
+.miss-vote-banner-closed::before{content:"";position:absolute;inset:0 0 50%;background:linear-gradient(#ffffff16,transparent);pointer-events:none}
+.miss-vote-banner-closed .miss-vote-banner-icon{background:#400b1d;border:1px solid #f16d88;color:#ffdbe2}
+.miss-vote-banner-closed .miss-vote-banner-copy span{font-size:13px;color:#ffd0d8}
+.miss-vote-banner-open{margin:0 auto;max-width:600px;padding:15px 12px 12px;border:2px solid #9dff78;border-radius:19px;background:linear-gradient(135deg,#064d24,#078737 55%,#03582d);box-shadow:0 0 8px #8fff59,0 0 25px #38ff537d,inset 0 1px 12px #8bffbf55;transform-origin:50% 0;animation:missVoteOpenPop .62s cubic-bezier(.2,.75,.28,1.25) both}
+.miss-vote-banner-open::before{content:"";position:absolute;top:-2px;left:12%;right:12%;height:2px;background:linear-gradient(90deg,transparent,#f1ffda,transparent);box-shadow:0 0 9px #c4ff95;pointer-events:none}
+.miss-vote-banner-open .miss-vote-banner-icon{border:2px solid #d5ffbd;background:#6dff36;color:#06431c;box-shadow:0 0 16px #78ff3caa}
+.miss-vote-banner-live{font-size:10px;letter-spacing:2px;color:#cbffad;font-weight:800}
+.miss-vote-banner-open p{margin:10px 0 9px;font-size:13px;line-height:1.3;color:#efffe7}
+.miss-vote-banner-open button{display:block;width:min(83%,320px);min-height:39px;box-sizing:border-box;margin:0 auto!important;padding:8px 12px!important;background:linear-gradient(#f4ffe9,#b6ff89)!important;color:#06482c!important;border:1px solid #edffdc!important;border-radius:9px!important;font-size:14px!important;line-height:1.25;font-weight:800;letter-spacing:0;text-transform:none;box-shadow:0 0 9px #b8ff7855!important}
+.miss-vote-banner-open button:focus-visible{outline:2px solid white;outline-offset:3px}
+@keyframes missVoteOpenPop{0%{transform:translateY(-24px) scale(.78);opacity:0;filter:brightness(1.65)}65%{transform:translateY(3px) scale(1.025);opacity:1}100%{transform:translateY(0) scale(1);opacity:1;filter:brightness(1)}}
+@media(prefers-reduced-motion:reduce){.miss-vote-banner-open{animation:none}}

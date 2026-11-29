@@ -15,10 +15,11 @@ export default function WaitingGroups({groups=[],buttonStyle,onJoin,onCreate,onM
     {group.isOwner&&onManage&&<button type="button" className="group-entry-blue waiting-group-action" style={{...buttonStyle,width:"100%",boxSizing:"border-box",margin:0}} disabled={pending} onClick={()=>onManage(group.id)}><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{flexShrink:0}}><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg><span>Gérer le groupe {group.name}</span></button>}
   </article>)}
   {count>0&&<p className="waiting-group-count">Tu appartiens à {count} groupe{count>1?"s":""} sur {LIMIT}</p>}
-  {count>0&&count<LIMIT&&!locked&&<>
-    <button type="button" className="group-entry-blue waiting-group-action" style={buttonStyle} onClick={onJoin} disabled={pending||!onJoin}><PeopleIcon/><span>Rejoindre un {count===1?"deuxième":"troisième"} groupe</span></button>
-    <button type="button" className="group-entry-blue waiting-group-action" style={buttonStyle} onClick={onCreate} disabled={pending||!onCreate}><PlusIcon/><span>Créer un groupe supplémentaire</span></button>
-    {(!onJoin||!onCreate)&&<p role="status" style={{color:"#b6c8e9",fontSize:12,textAlign:"center",margin:0}}>Groupes supplémentaires : en préparation sur le site test.</p>}
+  {count>0&&count<LIMIT&&<>
+    <button type="button" className="group-entry-blue waiting-group-action" style={buttonStyle} onClick={onJoin} disabled={pending||locked||!onJoin}><PeopleIcon/><span>Intégrer un nouveau groupe</span></button>
+    <button type="button" className="group-entry-blue waiting-group-action" style={buttonStyle} onClick={onCreate} disabled={pending||locked||!onCreate}><PlusIcon/><span>Créer un groupe supplémentaire</span></button>
+    {locked&&<p role="status" style={{color:"#ffe1a0",fontSize:13,textAlign:"center",margin:0}}>Le concours a commencé : les inscriptions aux groupes sont verrouillées.</p>}
+    {!locked&&(!onJoin||!onCreate)&&<p role="status" style={{color:"#b6c8e9",fontSize:12,textAlign:"center",margin:0}}>Groupes supplémentaires : en préparation sur le site test.</p>}
   </>}
  </>;
 }

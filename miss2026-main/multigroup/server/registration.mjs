@@ -9,13 +9,15 @@ export function distance(a,b) {
   }
   return row[b.length];
 }
+// French place-name abbreviations: "St" and "Ste" match Saint and Sainte.
+const searchWords=value=>normalizeName(value).replace(/[-’']/g," ").replace(/\bst\b/g,"saint").replace(/\bste\b/g,"sainte").replace(/\s+/g," ").trim();
 export function searchGroups(state, query) {
-  const q=normalizeName(query);
+  const raw=normalizeName(query),q=searchWords(query);
   if(!q)return [];
   return Object.entries(state?.groups||{}).filter(([,g])=>{
     if(g.type==="public")return false;
-    const n=normalizeName(g.name);
-    return n.includes(q)||q.split(" ").every(w=>n.split(" ").some(c=>c.includes(w)||(w.length>=4&&distance(w,c)<=(w.length>=7?2:1))));
+    const n=searchWords(g.name);
+    return normalizeName(g.name).includes(raw)||n.includes(q)||q.split(" ").every(w=>n.split(" ").some(c=>c.includes(w)||(w.length>=4&&distance(w,c)<=(w.length>=7?2:1))));
   }).map(([id,g])=>({id,name:g.name})).sort((a,b)=>a.name.localeCompare(b.name,"fr")).slice(0,30);
 }
 const fail=code=>({code});

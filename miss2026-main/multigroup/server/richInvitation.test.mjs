@@ -51,3 +51,14 @@ test("personalized preview exposes only the matching invitation and escapes HTML
  assert.ok(!previewPage(real).includes("Mot de passe :"));
  assert.throws(()=>previewPage("https://evil.example"));
 });
+
+import {PUBLIC_INVITATION_URL,publicFacebookShareUrl} from "../../src/components/publicInvitation.mjs";
+test("public sharing points only to the normal homepage and has generic social metadata",()=>{
+ const url=new URL(PUBLIC_INVITATION_URL);
+ assert.equal(url.origin,origin);assert.equal(url.pathname,"/");assert.equal(url.search,"");assert.equal(url.hash,"");
+ assert.equal(new URL(publicFacebookShareUrl()).searchParams.get("u"),PUBLIC_INVITATION_URL);
+ const page=readFileSync(new URL("../../index.html",import.meta.url),"utf8");
+ assert.ok(page.includes('property="og:url" content="'+PUBLIC_INVITATION_URL+'"'));
+ assert.ok(page.includes('property="og:image" content="'+origin+'/images/invitation-link-preview-v1.png"'));
+ assert.ok(!page.includes("?invite="));assert.ok(!page.includes("?regie="));
+});

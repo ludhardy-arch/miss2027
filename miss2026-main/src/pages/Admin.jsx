@@ -10,6 +10,7 @@ import { auth,adminSession } from "../firebase";
 import {testPlayerUrl} from "../testPlayerSession.mjs";
 import ChatBubble from "../components/ChatBubble";
 import ConsumptionPanel from "../components/ConsumptionPanel";
+import PublicInvitation from "../components/PublicInvitation";
 import {getReadMarker,saveReadMarker,newest,countUnread,emptyMarker} from "../chatUnread.mjs";
 import { signOut } from "firebase/auth";
 import { useNavigate } from "react-router-dom";
@@ -399,6 +400,7 @@ export default function Admin({ user, setUser }) {
       </header>
 
       <div style={{textAlign:"right",margin:"10px 0"}}><button type="button" onClick={()=>{const url=testPlayerUrl(window.location.href,crypto.randomUUID());if(url)window.open(url,"_blank","noopener,noreferrer");}} style={{fontSize:13,padding:"10px 14px"}}>＋ Simuler un nouveau joueur</button></div>
+      <PublicInvitation/>
       {alertRooms.length>0&&<div className="regie-chat-alerts" role="alert">{alertRooms.map(g=><button type="button" key={g.id} className="regie-chat-alert-button" onClick={()=>openAlertRoom(g.id)}>⚠ ALERTE CHAT · {g.name} ({g.count})</button>)}</div>}
       {alertError&&<p role="alert" style={{color:"#ffb3b3"}}>Suivi des alertes indisponible : {alertError} <button type="button" onClick={()=>void loadAlerts()}>Réessayer</button></p>}
       {nationalError&&<p role="alert" style={{color:"#ffb3b3"}}>Statistiques non actualisées : {nationalError}</p>}

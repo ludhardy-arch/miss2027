@@ -13,6 +13,7 @@ import SelectionBubble from "../components/SelectionBubble";
 import { CANDIDATES } from "../data/candidates";
 import {playerSessionKey} from "../testPlayerSession.mjs";
 import BackNav from "../components/BackNav";
+import CandidateProfile,{CandidateInfoButton} from "../components/CandidateProfile";
 import {draftKeys,readSaved,writeSaved,sanitizeDraft} from "../sessionRecovery.mjs";
 const draftStorage=()=>{const stores=[];try{stores.push(window.localStorage);}catch{}try{stores.push(window.sessionStorage);}catch{}return stores;};
 
@@ -48,6 +49,7 @@ export default function Player({ user, setUser, demo = false, demoDraftStores = 
   // ----------------------------------------------------------------------------------------
 
   const [selection, setSelection] = useState([]);
+  const [profileCandidate,setProfileCandidate]=useState(null);
   const [favorite, setFavorite] = useState(null);
   const [ranking, setRanking] = useState({});
   const [showVoteBanner, setShowVoteBanner] = useState(true);
@@ -61,7 +63,7 @@ export default function Player({ user, setUser, demo = false, demoDraftStores = 
 
   // Réarmer à chaque fermeture/réouverture et à chaque nouveau tour.
   useLayoutEffect(() => {setShowVoteBanner(true);}, [votesOpen,tour,gameId]);
-  useEffect(() => {setShowVoteRules(false);}, [tour]);
+  useEffect(() => {setShowVoteRules(false);setProfileCandidate(null);}, [tour,gameId]);
   useLayoutEffect(()=>{
     const el=bannerRef.current;
     if(!el){setBannerHeight(0);return;}
@@ -260,6 +262,7 @@ export default function Player({ user, setUser, demo = false, demoDraftStores = 
 
   return (
     <div className="tv-page tv-vote-page tv-show-v3">
+      {profileCandidate&&<CandidateProfile key={profileCandidate.id} candidate={profileCandidate} onClose={()=>setProfileCandidate(null)}/>}
       {bannerVisible&&createPortal(<div key={votesOpen?"open":"closed"} ref={bannerRef} className={"miss-vote-banner-wrap "+(votesOpen?"is-open":"is-closed")}>
         {votesOpen?<div className="miss-vote-banner miss-vote-banner-open" role="status" aria-live="polite">
           <div className="miss-vote-banner-row">
@@ -360,16 +363,10 @@ export default function Player({ user, setUser, demo = false, demoDraftStores = 
                 borderWidth: 5,
               }}
             >
-              <img
-                src={miss.image}
-                alt={miss.label}
-                style={{
-                  width: "100%",
-                  height: "auto",
-                  borderRadius: 10,
-                  marginBottom: 4,
-                }}
-              />
+              <div className="candidate-photo-wrap">
+                <img src={miss.image} alt={miss.label}/>
+                <CandidateInfoButton candidate={miss} onOpen={setProfileCandidate}/>
+              </div>
               {tour === 1 && <button
                 type="button"
                 aria-label={favorite === miss.id ? `Retirer ${miss.label} des coups de cœur` : `Choisir ${miss.label} comme coup de cœur`}
@@ -410,16 +407,10 @@ export default function Player({ user, setUser, demo = false, demoDraftStores = 
                 borderWidth: 5,
               }}
             >
-              <img
-                src={miss.image}
-                alt={miss.label}
-                style={{
-                  width: "100%",
-                  height: "auto",
-                  borderRadius: 10,
-                  marginBottom: 8,
-                }}
-              />
+              <div className="candidate-photo-wrap">
+                <img src={miss.image} alt={miss.label}/>
+                <CandidateInfoButton candidate={miss} onOpen={setProfileCandidate}/>
+              </div>
               {Number(playerData.favorite) === miss.id && <span title="Ton coup de cœur du premier tour" aria-label="Coup de cœur du premier tour" style={{position:"absolute",top:9,right:9,zIndex:5,fontSize:24,color:"#ff6a9e",textShadow:"0 0 10px rgba(255,84,154,.8)",background:"rgba(9,14,40,.85)",width:35,height:35,borderRadius:"50%",display:"grid",placeItems:"center"}}>♥</span>}
               <div className="tv-contestant-label" style={{ marginBottom: 8 }}>{miss.label}</div>
 

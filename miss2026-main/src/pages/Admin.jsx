@@ -9,6 +9,7 @@ import { CANDIDATES } from "../data/candidates";
 import { auth,adminSession } from "../firebase";
 import ChatBubble from "../components/ChatBubble";
 import ConsumptionPanel from "../components/ConsumptionPanel";
+import TrafficPanel from "../components/TrafficPanel";
 import PublicInvitation from "../components/PublicInvitation";
 import AdminFeedback from "../components/AdminFeedback";
 import {getReadMarker,saveReadMarker,newest,countUnread,emptyMarker} from "../chatUnread.mjs";
@@ -412,6 +413,7 @@ export default function Admin({ user, setUser }) {
         <button type="button" className="regie-show" disabled={publishing||votesOpen||finaleStarted||!finalRankingValidated} onClick={()=>void launchShow()}><span>♛</span><b>SHOW FINAL</b><strong>{finaleStarted?"SHOW LANCÉ":publishing?"PUBLICATION…":"LANCER LE SHOW"}</strong></button>
       </div></section>
 
+      <TrafficPanel request={adminRequest}/>
       <AdminFeedback request={adminRequest} unread={nationalView?.feedbackUnread}/>
       {Array.isArray(nationalView?.excludedPlayers)&&nationalView.excludedPlayers.length>0&&<details className="regie-panel" style={{margin:"12px 0",padding:14,border:"1px solid #e8bd78",borderRadius:14}}>
         <summary style={{cursor:"pointer",fontWeight:800,color:"#ffe1a0"}}>JOUEURS EXCLUS ({nationalView.excludedPlayers.length})</summary>

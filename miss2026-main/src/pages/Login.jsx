@@ -72,7 +72,9 @@ export default function Login({ setUser }) {
   const [creatorName, setCreatorName] = useState("");
   const [creatorPseudo, setCreatorPseudo] = useState("");
   const [creatorPassword,setCreatorPassword]=useState("");
-  const [ownerGroup,setOwnerGroup]=useState(null);
+  const [invitingGroupId,setInvitingGroupId]=useState(null);
+  const ownerMutation=useRef(false);
+  const ownerRevision=useRef(0);
   const [searchParams, setSearchParams] = useSearchParams();
   const invitation = searchParams.get("invite");
   const [inviteGroup,setInviteGroup]=useState(null);
@@ -80,11 +82,7 @@ export default function Login({ setUser }) {
   const [inviteForm,setInviteForm]=useState(false);
   const [rejoinSent,setRejoinSent]=useState(false);
   const inviteStepHeading=useRef(null);
-  const [inviteLink,setInviteLink]=useState("");
-  const [showInvitation,setShowInvitation]=useState(false);
-  const [showParticipants,setShowParticipants]=useState(false);
-  useEffect(()=>{setShowParticipants(false);},[firebaseIdentity,ownerGroup?.id,entryMode]);
-  useEffect(()=>{setShowInvitation(false);setInviteLink("");},[firebaseIdentity,ownerGroup?.id]);
+  useEffect(()=>{setInvitingGroupId(null);},[firebaseIdentity,entryMode]);
   const [inviteStatus,setInviteStatus]=useState("");
   const screen = invitation ? "invite" : entryMode;
   useEffect(()=>{if(screen==="invite"&&inviteForm){inviteStepHeading.current?.focus({preventScroll:true});window.scrollTo(0,0);}},[screen,inviteForm]);
@@ -175,7 +173,7 @@ export default function Login({ setUser }) {
     const groups=applyLobby(data);restoredIdentity.current=firebaseIdentity;
     setAdditionalFlow(false);setRecoveryStatus("done");setEntryMode("home");
   }
-  useEffect(()=>{restoredIdentity.current=null;setRecoveryStatus("idle");setLobbyGroups([]);setJoinedGroup(null);setOwnerGroup(null);setMultiReady(false);setAdditionalFlow(false);},[firebaseIdentity]);
+  useEffect(()=>{restoredIdentity.current=null;setRecoveryStatus("idle");setLobbyGroups([]);setJoinedGroup(null);setInvitingGroupId(null);setMultiReady(false);setAdditionalFlow(false);},[firebaseIdentity]);
   const searchGeneration=useRef(0);
   const location=useLocation();
   const intentionalEntry=useRef(location.state?.returnHome===true);
@@ -190,28 +188,26 @@ export default function Login({ setUser }) {
     }).catch(e=>{if(active){setRecoveryStatus("failed");setError(e.message);}});
     return()=>{active=false;};
   },[firebaseIdentity,invitation,recoveryRetry]);
-  const lobbyGroup=screen==="home"?joinedGroup:["creator-confirm","creator-dashboard"].includes(screen)?ownerGroup:null;
+  const lobbyGroup=screen==="home"?joinedGroup:null;
+  const invitingGroup=screen==="home"?lobbyGroups.find(group=>group.id===invitingGroupId&&group.isOwner):null;
+  const showInvitation=!!invitingGroup;
   useEffect(()=>{
     if(!lobbyGroup?.id)return;
     let active=true,busy=false,missing=0;
     async function poll(){
-      if(!active||busy||document.visibilityState==="hidden")return;
+      if(!active||busy||ownerMutation.current||document.visibilityState==="hidden")return;
+      const revision=ownerRevision.current;
       busy=true;
       try{
         const data=await groupRequest("/groups/me");
-        if(!active)return;
-        if(data.removed){applyLobby(data);setOwnerGroup(null);setEntryMode("home");setError("La régie a retiré ton inscription du concours.");return;}
+        if(!active||ownerMutation.current||revision!==ownerRevision.current)return;
+        if(data.removed){applyLobby(data);setInvitingGroupId(null);setEntryMode("home");setError("La régie a retiré ton inscription du concours.");return;}
         if(!data.group){
           if(++missing<2){setLobbyError("Vérification de ton inscription en cours…");return;}
-          applyLobby(data);setOwnerGroup(null);setEntryMode("home");setError("Ton inscription n’est plus active après vérification.");return;
+          applyLobby(data);setInvitingGroupId(null);setEntryMode("home");setError("Ton inscription n’est plus active après vérification.");return;
         }
-        missing=0;const groups=applyLobby(data);setLobbyError("");
-        if(["creator-confirm","creator-dashboard"].includes(screen)){
-          const selected=groups.find(g=>g.id===lobbyGroup.id&&g.isOwner);
-          if(!selected){setOwnerGroup(null);setEntryMode("home");return;}
-          setOwnerGroup(old=>old?.id===selected.id?{...old,...selected,registrationsOpen:!selected.locked&&selected.memberCount<30,members:selected.members||old.members}:old);
-        }
-      }catch(e){if(active)setLobbyError(e.message);}
+        missing=0;applyLobby(data);setLobbyError("");
+      }catch(e){if(active&&!ownerMutation.current&&revision===ownerRevision.current)setLobbyError(e.message);}
       finally{busy=false;}
     }
     void poll();const timer=setInterval(poll,30000+Math.floor(Math.random()*4000));
@@ -268,33 +264,32 @@ export default function Login({ setUser }) {
     try{const result=await groupRequest("/groups/invite/join",{token:invitation,pseudo:knownPseudo||pseudo.trim(),additional:multiReady&&!!knownPseudo});if(result.requestPending===true){setRejoinSent(true);return;}if(result.group?.id!==inviteGroup.id)throw Error("Ce groupe n’a pas été ajouté. Réessaie après actualisation.");showLobby(await groupRequest("/groups/me"));setSearchParams({}, {replace:true});}
     catch(e){setError(e.message);}finally{setPending(false);}
   }
-  async function ownerAction(action,value,targetUid){
-    if(pending||!ownerGroup)return;
-    setPending(true);setError("");setInviteStatus("");
+  async function ownerAction(groupId,action,targetUid){
+    const group=lobbyGroups.find(g=>g.id===groupId&&g.isOwner);
+    if(pending||ownerMutation.current||!group||groupsLocked||group.locked)return;
+    if(!["remove","accept_rejoin","refuse_rejoin"].includes(action)||!targetUid)return;
+    ownerMutation.current=true;ownerRevision.current++;setPending(true);setError("");setRenameNotice("");
     try{
-      const result=await groupRequest("/groups/owner/manage",{groupId:ownerGroup.id,action,value,targetUid});
-      setOwnerGroup(result.group);
-      if(action==="accept_rejoin"||action==="refuse_rejoin")setInviteStatus(action==="accept_rejoin"?"Demande acceptée.":"Demande refusée.");
-      if(action==="invite"){
-        if(!result.token)throw Error("Le serveur n’a pas renvoyé le lien d’invitation.");
-        setInviteLink(window.location.origin+"/#/login?invite="+encodeURIComponent(result.token));
-        setInviteStatus("Lien d’invitation prêt ! Appuie sur Partager le lien pour l’envoyer.");
-      }
-      if(action==="revoke"){setInviteLink("");setShowInvitation(false);}
-    }catch(e){setError(e.message);}finally{setPending(false);}
+      const result=await groupRequest("/groups/owner/manage",{groupId,action,targetUid});
+      if(result.group?.id!==groupId||!result.group?.isOwner)throw Error("Action non confirmée pour ce groupe.");
+      const merge=g=>g?.id===groupId?{...g,...result.group}:g;
+      setLobbyGroups(old=>old.map(merge));setJoinedGroup(old=>merge(old));
+      if(Array.isArray(result.group.members)&&joinedGroup?.id===groupId)setLobbyMembers(result.group.members);
+      setRenameNotice(action==="remove"?"Participant retiré de "+group.name+".":action==="accept_rejoin"?"Demande acceptée dans "+group.name+".":"Demande refusée dans "+group.name+".");
+      try{applyLobby(await groupRequest("/groups/me"));setLobbyError("");}catch{setError("Action enregistrée. La liste sera actualisée automatiquement.");}
+    }catch(e){setError(e.message);}finally{ownerRevision.current++;ownerMutation.current=false;setPending(false);}
   }
-  async function loadInvitation(password){
-    const result=await groupRequest("/groups/owner/invitation?groupId="+encodeURIComponent(ownerGroup.id),password===undefined?undefined:{password});
-    if(result.group?.id!==ownerGroup?.id||!result.group?.isOwner)throw Error("Le groupe a changé.");
-    setOwnerGroup(result.group);
+  function openGroupInvitation(groupId){
+    const group=lobbyGroups.find(g=>g.id===groupId&&g.isOwner);
+    if(!group||pending||groupsLocked||group.locked||group.memberCount>=30)return;
+    setError("");setInvitingGroupId(groupId);
+  }
+  async function loadInvitation(groupId,password){
+    const result=await groupRequest("/groups/owner/invitation?groupId="+encodeURIComponent(groupId),password===undefined?undefined:{password});
+    if(result.group?.id!==groupId||!result.group?.isOwner)throw Error("Le groupe a changé.");
     if(result.passwordRequired)return {passwordRequired:true};
     if(!/^[a-f0-9]{64}$/.test(result.token||"")||typeof result.password!=="string")throw Error("Invitation non confirmée.");
     return {password:result.password,link:window.location.origin+"/#/login?invite="+encodeURIComponent(result.token)};
-  }
-  async function refreshOwner(){
-    if(pending)return;
-    setPending(true);setError("");
-    try{const result=await groupRequest("/groups/owner/manage?groupId="+encodeURIComponent(ownerGroup.id));setOwnerGroup(result.group);}catch(e){setError(e.message);}finally{setPending(false);}
   }
 
   // No fallback to legacy pseudo-based entry before V2 group assignment exists.
@@ -304,7 +299,7 @@ export default function Login({ setUser }) {
   function backToHome() {
     setError("");setEntryMode("home");setAdditionalFlow(false);setRenameNotice("");
     setGroupQuery(""); setGroupResults(null); setSelectedGroup(null); setGroupPassword("");
-    setCreatorPassword("");setInviteLink("");setInviteStatus("");setRecoveryInput("");
+    setCreatorPassword("");setInvitingGroupId(null);setInviteStatus("");setRecoveryInput("");
     if (invitation) setSearchParams({}, {replace:true});
   }
   function goBack(){
@@ -315,7 +310,7 @@ export default function Login({ setUser }) {
     else if(screen==="rename-pseudo"){setRenameDraft("");setRenameNotice("");setEntryMode("home");}
     else if(screen==="recover-account"){setRecoveryInput("");backToHome();}
     else if(screen==="create-group"&&!additionalFlow){setCreatorPassword("");backToHome();}
-    else{setRejoinSent(false);setShowInvitation(false);backToHome();}
+    else{setRejoinSent(false);setInvitingGroupId(null);backToHome();}
     if(screen==="invite")window.scrollTo(0,0);
   }
   const backLabel=screen==="home"?null:
@@ -385,19 +380,14 @@ export default function Login({ setUser }) {
       if(!result.group?.isOwner||result.group.id!==result.id)throw Error("Création non confirmée par le serveur. Essaie de retrouver ton groupe.");
       
       restoredIdentity.current=firebaseIdentity;
-      setOwnerGroup(result.group);
       const fresh=await groupRequest("/groups/me");
-      showLobby(fresh);setRenameNotice("Ton groupe est créé ! Pour inviter tes amis, ouvre la roue crantée puis Gérer le groupe "+result.group.name+".");
+      showLobby(fresh);setRenameNotice("Ton groupe est créé ! Appuie sur « Inviter mes amis » dans le groupe "+result.group.name+".");
     }catch(err){
       if(err.code==="already_member"){
         try{const membership=await groupRequest("/groups/me");if(membership.group){showLobby(membership);return;}}catch{}
       }
       setError(err.message||"Création impossible.");
     }finally{setCreatorPassword("");setPending(false);}
-  }
-  async function manageSelected(id){
-    if(pending)return;setPending(true);setError("");
-    try{const result=await groupRequest("/groups/owner/manage?groupId="+encodeURIComponent(id));setOwnerGroup(result.group);setInviteLink("");setInviteStatus("");setEntryMode("creator-dashboard");}catch(e){setError(e.message);}finally{setPending(false);}
   }
   function startAdditional(mode){
     if(pending||!multiReady||groupsLocked||lobbyGroups.length>=3||!knownPseudo)return;
@@ -411,7 +401,7 @@ export default function Login({ setUser }) {
       const groups=applyLobby(membership);
       if(groups.length){showLobby(membership);return;}
       if(membership.removed){setError("La régie a retiré ton inscription du concours.");return;}
-      setCreatorName("");setCreatorPseudo("");setCreatorPassword("");setOwnerGroup(null);setInviteLink("");setInviteStatus("");openEntry("create-group");
+      setCreatorName("");setCreatorPseudo("");setCreatorPassword("");setInvitingGroupId(null);setInviteStatus("");openEntry("create-group");
     }catch(err){setError(err.message||"Impossible de vérifier ton inscription.");}
     finally{setPending(false);}
   }
@@ -791,7 +781,7 @@ export default function Login({ setUser }) {
         </form>}
         {screen === "home" && joinedGroup && <>
           {renameNotice&&<p role="status" style={{color:"#8fffc1",margin:0}}>{renameNotice}</p>}
-          <WaitingGroups groups={lobbyGroups.length?lobbyGroups:[{...joinedGroup,members:lobbyMembers}]} buttonStyle={entryButton} onJoin={multiReady?()=>startAdditional("join"):undefined} onCreate={multiReady?()=>startAdditional("create-group"):undefined} onManage={manageSelected} onRename={startRename} access={accessControl(false,enterContest,!!lobbyError,joinedGroup.entered===true)} pending={pending||!!lobbyError} locked={groupsLocked}/>
+          <WaitingGroups groups={lobbyGroups.length?lobbyGroups:[{...joinedGroup,members:lobbyMembers}]} buttonStyle={entryButton} onJoin={multiReady?()=>startAdditional("join"):undefined} onCreate={multiReady?()=>startAdditional("create-group"):undefined} onInvite={openGroupInvitation} onOwnerAction={ownerAction} onRename={startRename} access={accessControl(false,enterContest,!!lobbyError,joinedGroup.entered===true)} pending={pending||!!lobbyError} locked={groupsLocked}/>
         </>}
         {screen === "create-group" && <form onSubmit={createRealGroup} style={{display:"grid",gap:12,textAlign:"left"}}>
           <h2 style={{margin:0,color:"#ffe5ad",fontSize:19,textAlign:"center"}}>Créer ton groupe</h2>
@@ -809,33 +799,7 @@ export default function Login({ setUser }) {
           <p style={{fontSize:14,fontWeight:700,color:"#ffe5ad",margin:0,lineHeight:1.5}}>Crée un mot de passe qui sera partagé avec tes amis. <strong style={{display:"block",color:"#ffcf99",fontWeight:900}}>⚠ N’utilise pas de mot de passe personnel.</strong></p>
           <button type="submit" className="group-entry-green" style={greenButton} disabled={pending||!firebaseIdentity||!nameReady||(!additionalFlow&&!pseudoReady)||creatorPassword.length<6}>{pending?"Création…":"Créer mon groupe"}</button>
         </form>}
-        {(screen === "creator-confirm" || screen === "creator-dashboard") && ownerGroup && <>
-          <p style={{fontSize:12,color:"#78ffbd",margin:0}}>Groupe enregistré</p>
-          <h2 style={{margin:0,color:"#ffe5ad",fontSize:21}}>{screen==="creator-confirm"?"Ton groupe est créé !":"Gérer mon groupe"}</h2>
-          <div style={{padding:"16px 12px",background:"rgba(84,118,189,.17)",border:"1px solid #64a9ea",borderRadius:13}}>
-            <div style={{fontSize:20,fontWeight:800,color:"#fff",overflowWrap:"anywhere"}}>{ownerGroup.name}</div>
-            <p style={{margin:"8px 0 0",color:"#c6d3ee"}}>{ownerGroup.memberCount} participant{ownerGroup.memberCount>1?"s":""} · {ownerGroup.pseudo} (créateur)</p>
-          </div>
-          <button type="button" className="group-entry-invite" style={{...entryButton,background:"linear-gradient(110deg,#b94b24 0%,#c52c68 48%,#8136bd 100%)",border:"2px solid #ff9acf",boxShadow:"0 0 9px rgba(255,115,181,.8), 0 0 22px rgba(229,54,147,.38)",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",gap:10}} disabled={pending||ownerGroup.locked} onClick={()=>setShowInvitation(true)}><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{flexShrink:0}}><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg>Inviter mes amis</button>
-          {(ownerGroup.rejoinRequests||[]).length>0&&<section role="status" style={{display:"grid",gap:10,padding:14,background:"#39205a",border:"2px solid #e7b5ff",borderRadius:13}}>
-            <strong>🔔 Demandes de réintégration ({ownerGroup.rejoinRequests.length})</strong>
-            {ownerGroup.rejoinRequests.map(r=><div key={r.uid} style={{display:"grid",gap:8}}><p>{r.pseudo} souhaite réintégrer {ownerGroup.name}.</p><button type="button" className="group-entry-green" disabled={pending||ownerGroup.locked} onClick={()=>void ownerAction("accept_rejoin",undefined,r.uid)}>Accepter</button><button type="button" className="group-entry-danger" disabled={pending||ownerGroup.locked} onClick={()=>void ownerAction("refuse_rejoin",undefined,r.uid)}>Refuser</button></div>)}
-          </section>}
-          {showInvitation&&ownerGroup.isOwner&&<InvitationPreview key={ownerGroup.id} group={ownerGroup} load={loadInvitation} onClose={()=>setShowInvitation(false)}/>}
-          {inviteStatus&&notice(inviteStatus)}
-          {pending&&<p role="status" style={{color:"#ffe5ad",margin:0}}>Communication avec le serveur…</p>}
-          {accessControl(false,enterContest,!!lobbyError,ownerGroup.entered===true)}
-          {screen==="creator-confirm"?<button type="button" className="group-entry-blue" style={entryButton} onClick={()=>{setCreatorPassword("");openEntry("creator-dashboard");}}>Gérer mon groupe</button>:<>
-            <section style={{display:"grid",gap:showParticipants?10:0,border:"1px solid #64a9ea",borderRadius:13,background:"rgba(84,118,189,.13)",textAlign:"left",overflow:"hidden"}}>
-              <button type="button" className="group-entry-participants" aria-expanded={showParticipants} aria-controls="owner-participants" onClick={()=>setShowParticipants(open=>!open)} style={{...entryButton,minHeight:54,position:"relative",margin:0,padding:"14px 36px",border:0,borderRadius:12,background:"linear-gradient(110deg,#142650,#203e75)",boxShadow:"none",color:"#ffe5ad",fontSize:17}}>Participants ({ownerGroup.memberCount}/30)<span aria-hidden="true" style={{position:"absolute",right:14,top:"50%",transform:showParticipants?"translateY(-50%) rotate(180deg)":"translateY(-50%)",transition:"transform .18s ease",color:"#d7e8ff",fontSize:22,lineHeight:1}}>⌄</span></button>
-              <div id="owner-participants" hidden={!showParticipants} style={{padding:showParticipants?"0 12px 12px":0}}>{showParticipants&&<div style={{display:"grid",gap:10}}>
-              {ownerGroup.members.map(member=><div key={member.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:10,borderRadius:9,background:"#1b315d"}}>
-                <span style={{flex:1,minWidth:0,overflowWrap:"anywhere",textAlign:"left",paddingRight:10}}>{member.pseudo}</span>{member.isOwner?<span style={{fontSize:12,color:"#ffe5ad"}}>Créateur</span>:<button type="button" className="group-entry-remove" disabled={pending||ownerGroup.locked} onClick={()=>{if(window.confirm("Retirer "+member.pseudo+" du groupe ?"))void ownerAction("remove",undefined,member.id);}}>Retirer</button>}
-              </div>)}
-              </div>}</div>
-            </section>
-          </>}
-        </>}
+        {invitingGroup&&<InvitationPreview key={invitingGroup.id} group={{...invitingGroup,locked:groupsLocked||invitingGroup.locked}} load={password=>loadInvitation(invitingGroup.id,password)} onClose={()=>setInvitingGroupId(null)}/>}
         {lobbyGroup&&firebaseIdentity&&<MultiGroupChat user={{uid:firebaseIdentity,pseudo:lobbyGroup.pseudo}} groups={lobbyGroups.length?lobbyGroups:[lobbyGroup]} request={groupRequest}/>}
         {lobbyGroup&&lobbyError&&<p role="alert" style={{color:"#ffd0cf"}}>{lobbyError}</p>}
         {error && <p role="alert" style={{color:"#ffd0cf",margin:0}}>{error}</p>}

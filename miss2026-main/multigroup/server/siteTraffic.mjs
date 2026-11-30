@@ -22,7 +22,7 @@ export function mergeTraffic(old,delta,now,startedAt=now){
  return {startedAt:Number.isFinite(saved)&&saved>0&&saved<=now?Math.min(saved,startedAt):startedAt,five,hour};
 }
 export function createTrafficCounter({clock=Date.now}={}){
- const startedAt=clock(),tabs=new Map(),pending={};
+ let startedAt=clock();const tabs=new Map(),pending={};
  let lastPrune=0,windowStart=0,requests=0;
  function prune(now){for(const [id,t] of tabs)if(now-t.seen>900000)tabs.delete(id);lastPrune=now;}
  function accept(id,kind){
@@ -48,16 +48,18 @@ export function createTrafficCounter({clock=Date.now}={}){
  }
  function batch(){return {...pending};}
  function acknowledge(sent){for(const [k,n] of Object.entries(sent)){pending[k]=(pending[k]||0)-n;if(pending[k]<=0)delete pending[k];}}
- return {accept,snapshot,batch,acknowledge,startedAt};
+ function resetHistory(at){startedAt=at;for(const k of Object.keys(pending))delete pending[k];}
+ return {accept,snapshot,batch,acknowledge,resetHistory,get startedAt(){return startedAt;}};
 }
 export function createTrafficArchive(ref,{clock=Date.now}={}){
- const counter=createTrafficCounter({clock});let saved=null,loaded=false,loading=null,flushing=null,healthy=true,lastClean=0;
+ const counter=createTrafficCounter({clock});let saved=null,loaded=false,loading=null,flushing=null,resetting=null,healthy=true,lastClean=0;
  async function load(){
   if(loaded)return;
   if(!loading)loading=ref.get().then(s=>{saved=s.val();loaded=true;healthy=true;}).catch(()=>{healthy=false;}).finally(()=>{loading=null;});
   await loading;
  }
  async function flush(){
+  if(resetting)return resetting;
   if(flushing)return flushing;
   flushing=(async()=>{
    await load();if(!loaded)return;
@@ -71,6 +73,22 @@ export function createTrafficArchive(ref,{clock=Date.now}={}){
   })().finally(()=>{flushing=null;});
   return flushing;
  }
- async function snapshot(){await load();return {...counter.snapshot(saved),archiveHealthy:healthy&&loaded};}
- return {accept:counter.accept,flush,snapshot};
+ async function reset(){
+  if(resetting)return resetting;
+  const previous=flushing;
+  resetting=(async()=>{
+   if(previous)await previous;
+   await load();
+   if(!loaded)return false;
+   const at=clock();
+   try{
+    const result=await ref.transaction(()=>({startedAt:at}),undefined,false);
+    if(!result.committed||result.snapshot.val()?.startedAt!==at)throw Error("traffic reset not confirmed");
+    saved=result.snapshot.val();counter.resetHistory(at);healthy=true;lastClean=at;return true;
+   }catch{healthy=false;return false;}
+  })().finally(()=>{resetting=null;});
+  return resetting;
+ }
+ async function snapshot(){if(resetting)await resetting;await load();return {...counter.snapshot(saved),archiveHealthy:healthy&&loaded};}
+ return {accept:(id,kind)=>resetting?503:counter.accept(id,kind),flush,snapshot,reset};
 }

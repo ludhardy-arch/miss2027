@@ -26,7 +26,7 @@ export default function PublicInvitation(){
  }
  const close=()=>setOpen(false);
  return <div className="public-invitation-wrap">
-   <button type="button" ref={trigger} className="public-invitation-trigger" onClick={()=>{setStatus("");setOpen(true);}}>↗ Partager le jeu</button>
+   <button type="button" ref={trigger} className="public-invitation-trigger" onClick={()=>{setStatus("");setOpen(true);}}><span className="public-invitation-icon" aria-hidden="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg></span><span className="public-invitation-label">Fais découvrir le jeu</span><svg className="public-invitation-chevron" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
    {open&&createPortal(<div className="miss-invite-overlay"><section className="miss-invite-panel miss-invite-menu public-invitation-panel" role="dialog" aria-modal="true" aria-label="Invitation générale au jeu" tabIndex={-1} ref={panel} onKeyDown={e=>{if(e.key==="Escape")close();}}>
      <BackNav label="Retour" onBack={close} embedded/>
      <div className="miss-invite-card">

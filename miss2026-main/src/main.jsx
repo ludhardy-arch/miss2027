@@ -8,6 +8,8 @@ import { AppProvider } from "./context/AppContext";
 import {adminSession,simulatedPlayerApp} from "./firebase";
 import {adminSessionUrl} from "./testPlayerSession.mjs";
 import AdminSession from "./AdminSession";
+import {startSiteTraffic} from "./siteTraffic.mjs";
+import TrafficNotice from "./components/TrafficNotice";
 
 // The public demo deliberately mounts without AppProvider or Firebase listeners.
 function Root() {
@@ -19,13 +21,14 @@ function Root() {
   }, []);
   if (adminSession) return <AppProvider><HashRouter><AdminSession/></HashRouter></AppProvider>;
   if (isDemo) {
-    return <HashRouter><Routes><Route path="/demo" element={<Demo />} /></Routes></HashRouter>;
+    return <HashRouter><Routes><Route path="/demo" element={<><Demo /><TrafficNotice/></>} /></Routes></HashRouter>;
   }
   return <AppProvider><App /></AppProvider>;
 }
 // Migrate legacy /admin bookmarks before mounting player recovery.
 if(!adminSession&&!simulatedPlayerApp&&/^#\/admin(?:[/?]|$)/.test(window.location.hash)&&adminSessionUrl(window.location.href)){
  window.location.replace(adminSessionUrl(window.location.href));
-}else ReactDOM.createRoot(document.getElementById("root")).render(
-  <React.StrictMode><Root /></React.StrictMode>
-);
+}else {
+  startSiteTraffic();
+  ReactDOM.createRoot(document.getElementById("root")).render(<React.StrictMode><Root /></React.StrictMode>);
+}

@@ -551,8 +551,6 @@ export default function Login({ setUser }) {
             .rules-intro-2027 .intro-option-icon svg{width:25px;height:25px;display:block}
             .rules-intro-2027 .intro-option strong{font-size:clamp(13px,3.8vw,17px);line-height:1.2;color:#fff}
             .rules-intro-2027 .intro-option p{font-size:clamp(12px,3.45vw,15px);line-height:1.35;margin:0;color:#e9e9ff;font-weight:400}
-            .rules-intro-2027 .intro-groups{display:flex;align-items:center;justify-content:center;gap:9px;color:#ffe2a6;font-weight:700;font-size:clamp(13px,3.8vw,16px);line-height:1.35}
-            .rules-intro-2027 .intro-groups b{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:50%;border:1px solid #ffdc8a;background:radial-gradient(circle,#68502d,#252035);font:700 22px/1 Georgia,serif;box-shadow:0 0 9px #f4c76755}
             .rules-intro-2027 .intro-recap{display:grid;gap:5px;text-align:center;border-top:1px solid #edc57c66;border-bottom:1px solid #edc57c66;padding:12px 3px;background:radial-gradient(ellipse at 50% 50%,#b58a3420,transparent 85%)}
             .rules-intro-2027 .intro-recap strong{font-size:clamp(15px,4.3vw,19px);color:#ffe0a2;line-height:1.25}
             .rules-intro-2027 .intro-recap span{font-size:clamp(12px,3.6vw,15px);color:#fff;line-height:1.4}
@@ -574,7 +572,6 @@ export default function Login({ setUser }) {
               <p>Crée ton groupe ou rejoins tes amis et ta famille.</p>
             </div>
           </div>
-          <div className="intro-groups"><b>3</b><span>Jusqu’à trois groupes au total</span></div>
           <div className="intro-recap">
             <strong>Un seul vote par tour !</strong>
             <span>Les mêmes points dans tous tes groupes.<br/>Un classement différent dans chacun.</span>

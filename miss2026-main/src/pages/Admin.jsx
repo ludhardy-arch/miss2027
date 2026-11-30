@@ -413,17 +413,15 @@ export default function Admin({ user, setUser }) {
         <button type="button" className="regie-show" disabled={publishing||votesOpen||finaleStarted||!finalRankingValidated} onClick={()=>void launchShow()}><span>♛</span><b>SHOW FINAL</b><strong>{finaleStarted?"SHOW LANCÉ":publishing?"PUBLICATION…":"LANCER LE SHOW"}</strong></button>
       </div></section>
 
-      <section className="regie-kpis regie-service-kpis" aria-label="Fréquentation et assistance">
-        <TrafficPanel request={adminRequest}/>
-        <AdminFeedback visitor request={adminRequest} unread={nationalView?.visitorUnread}/>
-      </section>
-      <AdminFeedback request={adminRequest} unread={nationalView?.feedbackUnread}/>
+
       {Array.isArray(nationalView?.excludedPlayers)&&nationalView.excludedPlayers.length>0&&<details className="regie-panel" style={{margin:"12px 0",padding:14,border:"1px solid #e8bd78",borderRadius:14}}>
         <summary style={{cursor:"pointer",fontWeight:800,color:"#ffe1a0"}}>JOUEURS EXCLUS ({nationalView.excludedPlayers.length})</summary>
         <p className="regie-muted">Autorise un joueur à se réinscrire avec son pseudo. Les anciens votes et groupes ne sont pas restaurés.</p>
         {nationalView.excludedPlayers.map(player=><div key={player.uid} style={{display:"grid",gap:8,padding:12,marginTop:8,border:"1px solid #607eae",borderRadius:12}}><strong style={{overflowWrap:"anywhere"}}>{player.pseudo}</strong><button type="button" disabled={!!removing||finaleStarted||gameId==="loading"} onClick={()=>void restoreMember(player)} style={{background:"#176b43",color:"#fff",border:"1px solid #75ffb3",borderRadius:10,padding:12,fontWeight:800}}>{removing===player.uid?"Réautorisation…":"Autoriser la réinscription"}</button></div>)}
       </details>}
-      <section className="regie-kpis" aria-label="Statistiques du concours">
+      <section className="regie-kpis regie-service-kpis" aria-label="Statistiques du concours">
+        <TrafficPanel request={adminRequest}/>
+        <AdminFeedback visitor request={adminRequest} unread={nationalView?.visitorUnread}/>
         <button type="button" className="regie-kpi" aria-expanded={groupsExpanded} onClick={()=>setGroupsExpanded(x=>!x)}><span className="regie-kpi-icon">♟</span><strong>{nationalView?groups.length:"…"}</strong><span>GROUPES CRÉÉS {groupsExpanded?"⌃":"⌄"}</span></button>
         <button type="button" className="regie-kpi" aria-expanded={votesExpanded} onClick={()=>setVotesExpanded(x=>!x)}><span className="regie-kpi-icon green">✓</span><strong>{nationalView?`${votedCount}/${totalPlayers}`:"…"}</strong><span>VOTES VALIDÉS {votesExpanded?"⌃":"⌄"}</span></button>
         <button type="button" className="regie-kpi" aria-expanded={rankExpanded} onClick={()=>setRankExpanded(x=>!x)}><span className="regie-kpi-icon gold">🏆</span><strong className="regie-kpi-title">CLASSEMENT DES JOUEURS</strong><span aria-hidden="true">{rankExpanded?"⌃":"⌄"}</span></button>
@@ -431,6 +429,7 @@ export default function Admin({ user, setUser }) {
         <button type="button" className="regie-kpi" aria-expanded={chatExpanded} aria-controls="regie-room-chat" onClick={()=>setChatExpanded(x=>!x)}><span className="regie-kpi-icon" aria-hidden="true">💬</span><strong className="regie-kpi-alert-count" style={{color:alertRooms.length?"#ffb4b4":undefined}}>{alertRooms.length?alertRooms.reduce((sum,g)=>sum+g.count,0)+" alerte(s)":alertDirectory!==null&&!alertError?"0 alerte":"—"}</strong><span>CHAT DES SALLES {chatExpanded?"⌃":"⌄"}</span></button>
         <ConsumptionPanel stats={nationalView?.loadStats} error={nationalError}/>
       </section>
+      <AdminFeedback request={adminRequest} unread={nationalView?.feedbackUnread}/>
 
 
       {favoritesExpanded&&<section className="regie-expand"><div className="regie-panel-heading"><h3>⭐ MISS FAVORITES</h3><span>TOUR {tour}</span></div>

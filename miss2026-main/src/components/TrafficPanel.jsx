@@ -15,7 +15,7 @@ function rows(data,period){
 const sum=(data,start,step)=>Object.entries(data||{}).reduce((n,[k,v])=>Number(k)>=start&&Number(k)<start+step?n+Number(v):n,0);
 const cell={border:"1px solid #466d99",borderRadius:13,padding:"12px 8px",background:"rgba(18,42,79,.75)",display:"grid",gap:4,textAlign:"center",minWidth:0};
 export default function TrafficPanel({request}){
- const [data,setData]=useState(null),[error,setError]=useState(""),[period,setPeriod]=useState("6h"),[expanded,setExpanded]=useState(true),[selected,setSelected]=useState(null);
+ const [data,setData]=useState(null),[error,setError]=useState(""),[period,setPeriod]=useState("6h"),[expanded,setExpanded]=useState(false),[selected,setSelected]=useState(null);
  const requestRef=useRef(request);requestRef.current=request;
  useEffect(()=>{
   let alive=true,busy=false;
@@ -32,11 +32,14 @@ export default function TrafficPanel({request}){
  const lastHour=data?sum(data.five,Math.floor(data.sampledAt/FIVE)*FIVE-11*FIVE,12*FIVE):null;
  const total7=data?Object.values(data.hour||{}).reduce((a,b)=>a+b,0):null;
  const width=640,height=155,w=width/Math.max(1,points.length);
- return <section className="regie-panel" style={{margin:"12px 0",padding:14,border:"1px solid #528dcc",borderRadius:16,background:"linear-gradient(145deg,#132950,#182344)",color:"#e7f1ff"}}>
-  <button type="button" aria-expanded={expanded} aria-controls="regie-traffic" onClick={()=>setExpanded(v=>!v)} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,width:"100%",padding:10,background:"transparent",boxShadow:"none",border:0,color:"#e7f1ff",textAlign:"left"}}>
-   <strong style={{fontSize:16}}>📈 FRÉQUENTATION DU SITE</strong><span style={{color:error?"#ffd48a":"#80f3b3",whiteSpace:"nowrap",fontSize:13}}>{num(data?.active)} actif(s) {expanded?"⌃":"⌄"}</span>
+ return <>
+  <button type="button" className="regie-kpi regie-traffic-tile" aria-expanded={expanded} aria-controls="regie-traffic" onClick={()=>setExpanded(v=>!v)}>
+   <span className="regie-kpi-icon" aria-hidden="true">📈</span>
+   <span className="regie-service-label">FRÉQUENTATION DU SITE</span>
+   <strong className="regie-service-count" style={{color:error?"#ffd48a":"#80f3b3"}}>{num(data?.active)} actif(s)</strong>
+   <span aria-hidden="true">{expanded?"⌃":"⌄"}</span>
   </button>
-  {expanded&&<div id="regie-traffic" style={{display:"grid",gap:12}}>
+  {expanded&&<div id="regie-traffic" className="regie-expand regie-kpi-detail regie-traffic-detail" style={{display:"grid",gap:12}}>}
    <div style={{fontSize:12,color:error?"#ffcc86":"#80f3b3"}}>{error|| (data?"● EN DIRECT · actualisation 15 s":"Connexion aux statistiques…")}</div>
    <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8}}>
     {[["Onglets actifs",data?.active,"Signal reçu depuis moins de 2 min 30"],["Visites · 1 h",lastHour,"Dernières tranches de 5 minutes"],["Visites · 24 h",total24,"Dernières 24 heures"],["Visites · 7 j",total7,"Derniers 7 jours"]].map(([label,value,hint])=><div style={cell} key={label}><span style={{fontSize:12,color:"#bcd0ed"}}>{label}</span><strong style={{fontSize:28,color:"#a4f8cf",fontVariantNumeric:"tabular-nums"}}>{num(value)}</strong><small style={{fontSize:10,color:"#bcd0ed"}}>{hint}</small></div>)}
@@ -53,5 +56,5 @@ export default function TrafficPanel({request}){
    {!data.archiveHealthy&&<small style={{color:"#ffd48a"}}>Historique temporairement indisponible : sauvegarde à confirmer.</small>}
    <small style={{color:"#bcd0ed",lineHeight:1.5}}>Mesure depuis le {full(data.startedAt)} · Mise à jour {time(data.sampledAt)} (heure française). Les visites correspondent à des ouvertures de page, pas à des personnes uniques. La régie est exclue. Les onglets actifs sont une estimation ; les robots et visiteurs refusant la mesure peuvent modifier les chiffres.</small></>}
   </div>}
- </section>;
+ </>;
 }

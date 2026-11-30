@@ -823,10 +823,8 @@ export default function Login({ setUser }) {
           <button type="submit" className="group-entry-green" style={greenButton} disabled={pending||!pseudoReady||!renameDraft.trim()||renameDraft.trim()===renameFrom}>{pending?"Modification…":"Enregistrer mon nouveau pseudo"}</button>
         </form>}
         {screen === "joined-group" && joinedGroup && <>
-          {!groupsLocked&&<button type="button" className="group-entry-blue" style={entryButton} onClick={startRename} disabled={pending||!!lobbyError}>✎ Modifier mon pseudo</button>}
           {renameNotice&&<p role="status" style={{color:"#8fffc1",margin:0}}>{renameNotice}</p>}
-          <WaitingGroups groups={lobbyGroups.length?lobbyGroups:[{...joinedGroup,members:lobbyMembers}]} buttonStyle={entryButton} onJoin={multiReady?()=>startAdditional("join"):undefined} onCreate={multiReady?()=>startAdditional("create-group"):undefined} onManage={manageSelected} pending={pending||!!lobbyError} locked={groupsLocked}/>
-          <div className="waiting-group-access">{accessControl(false,enterContest,!!lobbyError,joinedGroup.entered===true)}</div>
+          <WaitingGroups groups={lobbyGroups.length?lobbyGroups:[{...joinedGroup,members:lobbyMembers}]} buttonStyle={entryButton} onJoin={multiReady?()=>startAdditional("join"):undefined} onCreate={multiReady?()=>startAdditional("create-group"):undefined} onManage={manageSelected} onRename={startRename} access={accessControl(false,enterContest,!!lobbyError,joinedGroup.entered===true)} pending={pending||!!lobbyError} locked={groupsLocked}/>
         </>}
         {screen === "manage" && <>
           <button type="button" className="group-entry-gold" style={{...entryButton,background:"linear-gradient(135deg,#d9a42d,#ffe078,#e8b63e)",color:"#342303",border:"2px solid #ffdf77",boxShadow:"0 0 12px rgba(255,204,70,.42)"}} disabled={pending} onClick={()=>startCreatorFlow("create-group")}>Créer un groupe</button>

@@ -1,0 +1,28 @@
+/* Coin info indépendant du clic de sélection. Le symbole reste sur la photo. */
+.tv-vote-page>.grid .miss-card .candidate-photo-wrap{position:relative;margin-bottom:11px;border-radius:10px;overflow:hidden;isolation:isolate}
+.tv-vote-page>.grid .miss-card .candidate-photo-wrap img{display:block;margin:0!important}
+.tv-vote-page .candidate-info-corner{position:absolute;left:0;bottom:0;z-index:2;width:44px;height:44px;min-width:44px;min-height:44px;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;transform:none!important;cursor:pointer;display:block}
+.tv-vote-page .candidate-info-corner::before{content:"";position:absolute;left:0;bottom:0;width:42px;height:42px;background:linear-gradient(135deg,#b475ff 0%,#8a39e9 45%,#57229a 100%);clip-path:polygon(0 0,100% 100%,0 100%);filter:drop-shadow(0 1px 2px #000)}
+.tv-vote-page .candidate-info-corner span{position:absolute;bottom:1px;left:7px;color:#fff;font:bold italic 22px/26px Georgia,serif;text-shadow:0 1px 3px #321068}
+.tv-vote-page .candidate-info-corner:hover{filter:brightness(1.15);background:transparent}
+.tv-vote-page .candidate-info-corner:focus-visible{outline:2px solid white;outline-offset:-3px;border-radius:6px}
+.candidate-profile-dialog{position:fixed;inset:0;margin:auto;width:min(100%,500px);height:100%;height:100dvh;max-width:100%;max-height:100%;padding:0;border:1px solid #a58b58;border-radius:16px;background:#09132e;color:#fff;overflow:hidden;box-sizing:border-box;text-align:left;font:16px/1.5 system-ui,sans-serif}
+.candidate-profile-dialog[open]{display:flex;flex-direction:column}
+.candidate-profile-dialog::backdrop{background:rgba(2,7,20,.88)}
+.candidate-profile-header{flex:none;position:relative;padding:max(12px,env(safe-area-inset-top)) 48px 12px;text-align:center;background:#09132e;color:#f2d08c;border-bottom:1px solid #8e754b}
+.candidate-profile-header>div{font-size:12px;letter-spacing:.14em;font-weight:700}
+.candidate-profile-header h2{margin:4px 0 0;font-size:clamp(16px,4.6vw,22px);line-height:1.25;color:#f2d08c;letter-spacing:.035em}
+.candidate-profile-dialog .candidate-profile-close{position:absolute;right:5px;top:max(4px,env(safe-area-inset-top));width:44px;height:44px;min-height:44px;padding:0;margin:0;border:1px solid #8e754b;border-radius:50%;background:#152449;color:#f2d08c;font:28px/1 Arial,sans-serif;box-shadow:none;display:grid;place-items:center;cursor:pointer;transform:none!important}
+.candidate-profile-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.candidate-profile-dialog .candidate-profile-portrait{display:block;width:100%;height:auto;max-height:none;object-fit:contain;border-radius:0;margin:0}
+.candidate-profile-details{padding:18px 16px}
+.candidate-profile-details h3{font-size:27px;line-height:1.2;text-align:center;color:white;margin:0 0 14px}
+.candidate-profile-details dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 20px;text-align:center}
+.candidate-profile-details dl>div{display:flex;flex-direction:column-reverse;justify-content:center;background:#172449;border:1px solid #314677;border-radius:12px;padding:10px 4px;overflow-wrap:anywhere}
+.candidate-profile-details dt{font-size:12px;color:#cad1e2}
+.candidate-profile-details dd{margin:0;color:#f3d393;font-size:clamp(14px,4.3vw,19px);font-weight:700}
+.candidate-profile-details section{border-top:1px solid #8e754b;padding:13px 0;background:none;box-shadow:none;border-radius:0;text-align:left}
+.candidate-profile-details h4{font-size:16px;margin:0 0 4px;color:#efce90}
+.candidate-profile-details p{margin:0;color:#e5e8f1;font-size:15px}
+.candidate-profile-details footer{font-size:11px;text-align:center;color:#b9c3dd;padding-top:14px;border-top:1px solid #8e754b}
+@media(max-width:520px){.candidate-profile-dialog{border-radius:0;border:0}}

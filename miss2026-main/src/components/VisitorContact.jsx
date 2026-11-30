@@ -3,7 +3,7 @@ import {createPortal} from "react-dom";
 const input={display:"block",width:"100%",boxSizing:"border-box",marginTop:5,padding:10,background:"#10213d",color:"#fff",border:"1px solid #718cbe",borderRadius:9,font:"inherit",fontSize:16};
 export default function VisitorContact({request,ready}){
  const [open,setOpen]=useState(false),[name,setName]=useState(""),[text,setText]=useState(""),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[thread,setThread]=useState({messages:[],unread:0,name:""});
- const nonce=useRef(null),locked=useRef(false),dialogRef=useRef(null),triggerRef=useRef(null),requestRef=useRef(request),epoch=useRef(0),lastRead=useRef(0);
+ const nonce=useRef(null),locked=useRef(false),dialogRef=useRef(null),triggerRef=useRef(null),requestRef=useRef(request),epoch=useRef(0);
  requestRef.current=request;
  const storageKey="miss2027-support-secret-v2";
  const secret=()=>{try{const s=localStorage.getItem(storageKey);return /^[a-f0-9]{64}$/.test(s||"")?s:null;}catch{return null;}};
@@ -21,11 +21,11 @@ export default function VisitorContact({request,ready}){
     setThread(v);
     if(open&&v.unread>0){
      const through=v.messages.filter(m=>m.side==="admin").at(-1)?.seq;
-     if(through&&through>lastRead.current){const ack=await requestRef.current("/visitor/conversation",{secret:s,action:"read",through});if(ack.read&&active&&e===epoch.current){lastRead.current=through;setThread(x=>({...x,unread:0}));}}
+     if(through){const ack=await requestRef.current("/visitor/conversation",{secret:s,action:"read",through});if(ack.read&&active&&e===epoch.current){setThread(x=>({...x,unread:0}));}}
     }
    }catch{}finally{inFlight=false;}
   };
-  const sync=()=>{const exists=!!secret();setHasSecret(exists);if(!exists){setThread({messages:[],unread:0,name:""});lastRead.current=0;}else void refresh();};
+  const sync=()=>{const exists=!!secret();setHasSecret(exists);if(!exists){setThread({messages:[],unread:0,name:""});}else void refresh();};
   if(hasSecret&&ready){void refresh();timer=setInterval(refresh,open?12000:60000);}
   window.addEventListener("storage",sync);window.addEventListener("online",refresh);document.addEventListener("visibilitychange",refresh);
   return()=>{active=false;clearInterval(timer);window.removeEventListener("storage",sync);window.removeEventListener("online",refresh);document.removeEventListener("visibilitychange",refresh);};

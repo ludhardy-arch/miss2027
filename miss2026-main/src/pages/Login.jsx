@@ -67,8 +67,8 @@ export default function Login({ setUser }) {
   const [lobbyError,setLobbyError]=useState("");
   const restoredIdentity=useRef(null);
   const [firebaseIdentity,setFirebaseIdentity]=useState(null);
-  const [recoverableGroup,setRecoverableGroup]=useState(null);
   const [recoveryStatus,setRecoveryStatus]=useState("idle");
+  const [recoveryRetry,setRecoveryRetry]=useState(0);
   const [creatorName, setCreatorName] = useState("");
   const [creatorPseudo, setCreatorPseudo] = useState("");
   const [creatorPassword,setCreatorPassword]=useState("");
@@ -168,29 +168,29 @@ export default function Login({ setUser }) {
   function applyLobby(data){
     const groups=Array.isArray(data.groups)?data.groups:data.group?[{...data.group,members:data.members||[]}]:[];
     setMultiReady(data.maxGroups===3);setGroupsLocked(data.locked===true);
-    setLobbyGroups(groups);setJoinedGroup(groups[0]||null);setLobbyMembers(groups[0]?.members||[]);setRecoverableGroup(groups[0]||null);
+    setLobbyGroups(groups);setJoinedGroup(groups[0]||null);setLobbyMembers(groups[0]?.members||[]);
     return groups;
   }
   function showLobby(data){
     const groups=applyLobby(data);restoredIdentity.current=firebaseIdentity;
-    setAdditionalFlow(false);setEntryMode(groups.length?"joined-group":"home");
+    setAdditionalFlow(false);setRecoveryStatus("done");setEntryMode("home");
   }
-  useEffect(()=>{setLobbyGroups([]);setJoinedGroup(null);setOwnerGroup(null);setRecoverableGroup(null);setMultiReady(false);setAdditionalFlow(false);},[firebaseIdentity]);
+  useEffect(()=>{restoredIdentity.current=null;setRecoveryStatus("idle");setLobbyGroups([]);setJoinedGroup(null);setOwnerGroup(null);setMultiReady(false);setAdditionalFlow(false);},[firebaseIdentity]);
   const searchGeneration=useRef(0);
   const location=useLocation();
   const intentionalEntry=useRef(location.state?.returnHome===true);
   useEffect(()=>{searchGeneration.current++;setGroupResults(null);setSelectedGroup(null);},[gameId]);
   useEffect(()=>{
     if(!firebaseIdentity||firebaseIdentity===import.meta.env.VITE_ADMIN_UID||invitation||restoredIdentity.current===firebaseIdentity)return;
-    let active=true;
-    groupRequest("/groups/me").then(async result=>{
+    let active=true;setRecoveryStatus("loading");
+    groupRequest("/groups/me").then(result=>{
       if(!active)return;
-      if(result.removed){restoredIdentity.current=firebaseIdentity;setError("La régie a retiré ton inscription du concours.");return;}
-      if(intentionalEntry.current){applyLobby(result);restoredIdentity.current=firebaseIdentity;}else showLobby(result);
-    }).catch(e=>{if(active)setError(e.message);});
+      if(result.removed){applyLobby(result);restoredIdentity.current=firebaseIdentity;setRecoveryStatus("done");setError("La régie a retiré ton inscription du concours.");return;}
+      if(intentionalEntry.current){applyLobby(result);restoredIdentity.current=firebaseIdentity;setRecoveryStatus("done");}else showLobby(result);
+    }).catch(e=>{if(active){setRecoveryStatus("failed");setError(e.message);}});
     return()=>{active=false;};
-  },[firebaseIdentity,invitation]);
-  const lobbyGroup=screen==="joined-group"?joinedGroup:["creator-confirm","creator-dashboard"].includes(screen)?ownerGroup:null;
+  },[firebaseIdentity,invitation,recoveryRetry]);
+  const lobbyGroup=screen==="home"?joinedGroup:["creator-confirm","creator-dashboard"].includes(screen)?ownerGroup:null;
   useEffect(()=>{
     if(!lobbyGroup?.id)return;
     let active=true,busy=false,missing=0;
@@ -208,7 +208,7 @@ export default function Login({ setUser }) {
         missing=0;const groups=applyLobby(data);setLobbyError("");
         if(["creator-confirm","creator-dashboard"].includes(screen)){
           const selected=groups.find(g=>g.id===lobbyGroup.id&&g.isOwner);
-          if(!selected){setOwnerGroup(null);setEntryMode("joined-group");return;}
+          if(!selected){setOwnerGroup(null);setEntryMode("home");return;}
           setOwnerGroup(old=>old?.id===selected.id?{...old,...selected,registrationsOpen:!selected.locked&&selected.memberCount<30,members:selected.members||old.members}:old);
         }
       }catch(e){if(active)setLobbyError(e.message);}
@@ -218,17 +218,6 @@ export default function Login({ setUser }) {
     window.addEventListener("online",poll);document.addEventListener("visibilitychange",poll);
     return()=>{active=false;clearInterval(timer);window.removeEventListener("online",poll);document.removeEventListener("visibilitychange",poll);};
   },[lobbyGroup?.id,firebaseIdentity,screen]);
-  // Recover from Firebase, not a cached group name or a pseudo. Do not redirect
-  // automatically: the owner must remain free to manage the group or open the demo.
-  useEffect(()=>{
-    let active=true;
-    if(screen!=="home"||!firebaseIdentity||firebaseIdentity===import.meta.env.VITE_ADMIN_UID)return;
-    setRecoverableGroup(null);setRecoveryStatus("loading");
-    groupRequest("/groups/me").then(result=>{
-      if(active){applyLobby(result);setRecoverableGroup(result.group||null);setRecoveryStatus("done");}
-    }).catch(()=>{if(active)setRecoveryStatus("failed");});
-    return()=>{active=false;};
-  },[screen,firebaseIdentity,gameId]);
   async function restoreAccount(event){
     event.preventDefault();
     if(pending||!firebaseIdentity)return;
@@ -249,7 +238,7 @@ export default function Login({ setUser }) {
   }
   function startRename(){
     if(!knownPseudo||groupsLocked||pending)return;
-    setRenameFrom(knownPseudo);setRenameDraft(knownPseudo);setRenameNotice("");setError("");setEntryMode("rename-pseudo");window.scrollTo(0,0);
+    setRenameFrom(knownPseudo);setRenameDraft(knownPseudo);setRenameNotice("");setError("");setEntryMode("rename-pseudo");
   }
   async function saveRename(event){
     event.preventDefault();
@@ -265,18 +254,6 @@ export default function Login({ setUser }) {
     }catch(e){setError(({pseudo_locked:"Le concours a commencé : le pseudo ne peut plus être modifié.",pseudo_changed:"Ton pseudo a déjà changé. Retourne à ton compte et réessaie.",pseudo_reserved:"Ce pseudo est réservé à la régie."})[e.code]||e.message);}
     finally{setPending(false);}
   }
-  async function recoverGroup(){
-    if(pending)return;
-    setPending(true);setError("");
-    try{
-      const result=await groupRequest("/groups/me");
-      setRecoverableGroup(result.group||null);setRecoveryStatus("done");
-      if(result.group){showLobby(result);}
-      else setError("Aucune inscription retrouvée sur cette session.");
-    }catch(err){setError(err.message||"Impossible de retrouver ton groupe.");}
-    finally{setPending(false);}
-  }
-
   useEffect(()=>{
     let active=true;
     setInviteGroup(null);setInviteStatus("");setInvitationPassword("");setInviteForm(false);setRejoinSent(false);setInviteIdentityReady(false);
@@ -322,10 +299,10 @@ export default function Login({ setUser }) {
 
   // No fallback to legacy pseudo-based entry before V2 group assignment exists.
   function openEntry(mode) {
-    intentionalEntry.current=true;setError(""); setEntryMode(mode);
+    intentionalEntry.current=true;setError("");setRenameNotice("");setEntryMode(mode);
   }
   function backToHome() {
-    setError(""); setEntryMode(additionalFlow||invitation&&knownPseudo||["creator-confirm","creator-dashboard"].includes(screen)?"joined-group":"home");setAdditionalFlow(false);
+    setError("");setEntryMode("home");setAdditionalFlow(false);setRenameNotice("");
     setGroupQuery(""); setGroupResults(null); setSelectedGroup(null); setGroupPassword("");
     setCreatorPassword("");setInviteLink("");setInviteStatus("");setRecoveryInput("");
     if (invitation) setSearchParams({}, {replace:true});
@@ -335,20 +312,17 @@ export default function Login({ setUser }) {
     setError("");setShowRules(false);
     if(screen==="invite"&&inviteForm&&!rejoinSent){setInviteForm(false);window.scrollTo(0,0);return;}
     if(screen==="join-group"&&!rejoinSent){setGroupPassword("");setSelectedGroup(null);setEntryMode("join");}
-    else if(screen==="rename-pseudo"){setRenameDraft("");setRenameNotice("");setEntryMode("joined-group");}
-    else if(screen==="recover-account"){setRecoveryInput("");openEntry("join");}
-    else if(screen==="create-group"&&!additionalFlow){setCreatorPassword("");openEntry("manage");}
+    else if(screen==="rename-pseudo"){setRenameDraft("");setRenameNotice("");setEntryMode("home");}
+    else if(screen==="recover-account"){setRecoveryInput("");backToHome();}
+    else if(screen==="create-group"&&!additionalFlow){setCreatorPassword("");backToHome();}
     else{setRejoinSent(false);setShowInvitation(false);backToHome();}
-    window.scrollTo(0,0);
+    if(screen==="invite")window.scrollTo(0,0);
   }
   const backLabel=screen==="home"?null:
     screen==="invite"&&inviteForm&&!rejoinSent?"Retour à l’invitation":
     screen==="join-group"&&!rejoinSent?"Retour aux résultats":
-    screen==="recover-account"?"Retour à la recherche":
-    screen==="create-group"&&!additionalFlow?"Retour à la gestion":
-    screen==="rename-pseudo"?"Retour à mon compte":
-    screen==="joined-group"?"Retour au menu":
-    additionalFlow||invitation&&knownPseudo||["creator-confirm","creator-dashboard"].includes(screen)?"Retour à mes groupes":"Retour au menu";
+    screen==="rename-pseudo"?"Retour à mes groupes":
+    joinedGroup?"Retour à mes groupes":"Retour à l’accueil";
   // Reuse the player's current membership, including when arriving from home.
   // A single debounced lookup per stable query; stale responses never change the screen.
   useEffect(()=>{
@@ -402,10 +376,6 @@ export default function Login({ setUser }) {
     }catch(err){setError(err.message||"Inscription impossible.");}
     finally{setGroupPassword("");setPending(false);}
   }
-  function showExistingMembership(group){
-    setJoinedGroup(group);setCreatorPassword("");setInviteLink("");setEntryMode("joined-group");
-    setError("");
-  }
   async function createRealGroup(event){
     event.preventDefault();
     if(pending||!firebaseIdentity||!nameReady||(!additionalFlow&&!pseudoReady)||creatorPassword.length<6)return;
@@ -417,7 +387,7 @@ export default function Login({ setUser }) {
       restoredIdentity.current=firebaseIdentity;
       setOwnerGroup(result.group);
       const fresh=await groupRequest("/groups/me");
-      if(additionalFlow){showLobby(fresh);}else{applyLobby(fresh);setEntryMode("creator-confirm");}
+      showLobby(fresh);setRenameNotice("Ton groupe est créé ! Pour inviter tes amis, ouvre la roue crantée puis Gérer le groupe "+result.group.name+".");
     }catch(err){
       if(err.code==="already_member"){
         try{const membership=await groupRequest("/groups/me");if(membership.group){showLobby(membership);return;}}catch{}
@@ -433,23 +403,15 @@ export default function Login({ setUser }) {
     if(pending||!multiReady||groupsLocked||lobbyGroups.length>=3||!knownPseudo)return;
     setAdditionalFlow(true);setGroupQuery("");setGroupResults(null);setSelectedGroup(null);setGroupPassword("");setCreatorName("");setCreatorPassword("");setCreatorPseudo(knownPseudo);setPseudo(knownPseudo);openEntry(mode);
   }
-  async function startCreatorFlow(mode){
+  async function startCreatorFlow(){
     if(pending)return;
     setError("");setPending(true);
     try{
       const membership=await groupRequest("/groups/me");
-      const groups=applyLobby(membership),owned=groups.filter(g=>g.isOwner);
-      if(mode==="creator-login"&&owned.length>1){showLobby(membership);return;}
-      if(mode==="creator-login"||owned.length){
-        if(!owned.length){
-          setError("Aucun groupe à gérer sur ce navigateur. Seul son créateur peut y accéder.");
-          return;
-        }
-        const result=await groupRequest("/groups/owner/manage?groupId="+encodeURIComponent(owned[0].id));
-        setOwnerGroup(result.group);setInviteLink("");setInviteStatus("");setEntryMode("creator-dashboard");return;
-      }
-      if(membership.group){showLobby(membership);return;}
-      setCreatorName("");setCreatorPseudo("");setCreatorPassword("");setOwnerGroup(null);setInviteLink("");setInviteStatus("");openEntry(mode);
+      const groups=applyLobby(membership);
+      if(groups.length){showLobby(membership);return;}
+      if(membership.removed){setError("La régie a retiré ton inscription du concours.");return;}
+      setCreatorName("");setCreatorPseudo("");setCreatorPassword("");setOwnerGroup(null);setInviteLink("");setInviteStatus("");openEntry("create-group");
     }catch(err){setError(err.message||"Impossible de vérifier ton inscription.");}
     finally{setPending(false);}
   }
@@ -538,7 +500,7 @@ export default function Login({ setUser }) {
         .single-crown-lobby .tv-hero p{max-width:100%!important}
         .single-crown-lobby:has(.tv-hero) .tv-hero{min-height:0}
       `}</style>
-      {backLabel&&<BackNav label={backLabel} onBack={goBack} disabled={pending||showInvitation}/>}
+      {screen==="invite"&&backLabel&&<BackNav label={backLabel} onBack={goBack} disabled={pending||showInvitation}/>}
       {screen!=="invite"&&<><header className="tv-hero" style={{ position: "relative", overflow: "hidden", padding: "34px 15px 30px", margin: "-12px -15px 24px", borderRadius: 22, background: "radial-gradient(ellipse at 50% -20%, rgba(248,205,132,.28), transparent 65%), linear-gradient(145deg,#18121b 0%,#0b0c14 100%)", border: "1px solid rgba(232,192,123,.45)", boxShadow: "0 14px 36px rgba(0,0,0,.24)", color: "#fff7e8" }}>
         <div className="single-crown-rays" aria-hidden="true"/>
         <img className="single-crown-original" src="/images/couronne-prestige.svg" alt="" aria-hidden="true" />
@@ -669,12 +631,11 @@ export default function Login({ setUser }) {
         </div>
       </div>
       </>}
-      {screen==="join"&&!additionalFlow&&<div style={{width:"min(100%,600px)",margin:"0 auto 16px"}}>
-        <button type="button" disabled={pending} onClick={()=>{setError("");setEntryMode("recover-account");}} style={{...entryButton,display:"block",minHeight:74,fontSize:18,margin:0,border:"2px solid #80caff",boxShadow:"0 0 7px rgba(82,173,255,.85),0 0 19px rgba(39,131,255,.6),0 0 30px rgba(39,131,255,.23)"}}>Se connecter à son compte</button>
-      </div>}
-      <div className={"tv-entry tv-entry-v3 group-entry-panel"+(screen==="joined-group"&&joinedGroup?" group-entry-lobby":"")} style={{display:"grid",gap:12}}>
+      <div className={"tv-entry tv-entry-v3 group-entry-panel"+(screen==="home"&&joinedGroup?" group-entry-lobby":"")} style={{display:"grid",gap:12}}>
         <style>{`
           .tv-login-shell .group-entry-panel button { margin-top:0; }
+          .tv-login-shell.tv-show-v3 .group-entry-panel button.unified-inline-back,.tv-login-shell.tv-show-v3 .group-entry-panel button.unified-recovery{background:transparent!important;color:#c6d3ee!important;border:0!important;box-shadow:none!important;border-radius:0!important;min-height:40px!important;text-shadow:none!important;}
+          .tv-login-shell.tv-show-v3 .group-entry-panel button.unified-recovery{font-size:13px!important;font-weight:500!important;}
           .tv-login-shell.tv-show-v3 .tv-entry-v3.group-entry-lobby {width:100%;box-sizing:border-box;padding:0!important;border:0!important;border-radius:0;background:transparent!important;box-shadow:none!important;gap:14px!important;}
           .tv-login-shell .group-entry-lobby::before {display:none!important;content:none!important;}
           .group-entry-lobby .waiting-group-card {display:grid;gap:16px;min-width:0;box-sizing:border-box;padding:24px 20px;border:2px solid #ffdb97;border-radius:22px;background:linear-gradient(150deg,rgba(12,34,89,.95),rgba(8,9,43,.98));box-shadow:0 0 20px rgba(255,219,151,.22),0 0 30px rgba(28,126,255,.22);}
@@ -754,11 +715,17 @@ export default function Login({ setUser }) {
             border:0!important;box-shadow:none!important;font-size:14px;
           }
         `}</style>
-        {screen === "home" && <>
-          {recoverableGroup&&<button type="button" className="group-entry-blue" style={entryButton} onClick={recoverGroup} disabled={pending}>Mon compte</button>}
-          {accessControl(true, () => openEntry("public"))}
-          <button type="button" className="group-entry-blue group-entry-neon" style={entryButton} disabled={pending} onClick={() => openEntry("join")}>Rejoindre un groupe d’amis ou de famille</button>
-          <button type="button" className="group-entry-gold" style={{...entryButton,background:"linear-gradient(135deg,#d9a42d,#ffe078,#e8b63e)",color:"#342303",border:"2px solid #ffdf77",boxShadow:"0 0 12px rgba(255,204,70,.42)"}} onClick={() => openEntry("manage")}>Créer / Gérer son groupe</button>
+        {screen!=="home"&&screen!=="invite"&&backLabel&&<button type="button" className="group-entry-back unified-inline-back" onClick={goBack} disabled={pending||showInvitation} style={{width:"100%",textAlign:"left",padding:"8px 0",fontSize:14,fontWeight:700}}>← {backLabel}</button>}
+        {screen==="home"&&!joinedGroup&&<>
+          {recoveryStatus!=="done"?<>
+            <p role="status" style={{color:"#e0e8ff",margin:0}}>{recoveryStatus==="failed"?"Impossible de vérifier ton inscription. Réessaie sans recréer de compte.":"Vérification de ton inscription…"}</p>
+            {recoveryStatus==="failed"&&<button type="button" className="group-entry-blue" style={entryButton} onClick={()=>{setError("");setRecoveryRetry(n=>n+1);}}>Réessayer</button>}
+          </>:<>
+            <button type="button" className="group-entry-gold" style={{...entryButton,background:"linear-gradient(135deg,#d9a42d,#ffe078,#e8b63e)",color:"#342303",border:"2px solid #ffdf77",boxShadow:"0 0 12px rgba(255,204,70,.42)"}} disabled={pending} onClick={startCreatorFlow}>Créer mon groupe</button>
+            <button type="button" className="group-entry-blue group-entry-neon" style={entryButton} disabled={pending} onClick={()=>openEntry("join")}>Rejoindre un groupe d’amis ou de famille</button>
+            {accessControl(true,()=>openEntry("public"))}
+            <button type="button" className="group-entry-back unified-recovery" onClick={()=>openEntry("recover-account")} disabled={pending} style={{width:"100%",fontSize:13,fontWeight:500,textDecoration:"underline",padding:"5px 0"}}>Retrouver mon inscription</button>
+          </>}
         </>}
         {screen === "public" && <>
           <input aria-label="Mon pseudo" autoComplete="nickname" maxLength={24} placeholder="Mon pseudo" value={pseudo} disabled={pending} onChange={e => setPseudo(e.target.value)} style={inputStyle}/>
@@ -801,7 +768,7 @@ export default function Login({ setUser }) {
           </div>}
         </>}
         {screen === "recover-account" && <form onSubmit={restoreAccount} style={{display:"grid",gap:12}}>
-          <h2 style={{margin:0,color:"#ffe5ad",fontSize:20}}>Se connecter à son compte</h2>
+          <h2 style={{margin:0,color:"#ffe5ad",fontSize:20}}>Retrouver mon inscription</h2>
           {notice("Saisis ton pseudo et le mot de passe de ton groupe pour retrouver ton inscription.")}
           <input aria-label="Mon pseudo" autoComplete="nickname" maxLength={24} placeholder="Mon pseudo" value={recoveryPseudo} onChange={e=>setRecoveryPseudo(e.target.value)} disabled={pending} style={inputStyle}/>
           <input aria-label="Mot de passe du groupe" type="password" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={128} placeholder="Mot de passe du groupe" value={recoveryInput} onChange={e=>{setRecoveryInput(e.target.value);setError("");}} disabled={pending} style={inputStyle}/>
@@ -822,13 +789,9 @@ export default function Login({ setUser }) {
           {notice("Ton nouveau pseudo sera utilisé dans tous tes groupes. Pour te reconnecter, utilise ce nouveau pseudo et le même mot de passe de groupe.")}
           <button type="submit" className="group-entry-green" style={greenButton} disabled={pending||!pseudoReady||!renameDraft.trim()||renameDraft.trim()===renameFrom}>{pending?"Modification…":"Enregistrer mon nouveau pseudo"}</button>
         </form>}
-        {screen === "joined-group" && joinedGroup && <>
+        {screen === "home" && joinedGroup && <>
           {renameNotice&&<p role="status" style={{color:"#8fffc1",margin:0}}>{renameNotice}</p>}
           <WaitingGroups groups={lobbyGroups.length?lobbyGroups:[{...joinedGroup,members:lobbyMembers}]} buttonStyle={entryButton} onJoin={multiReady?()=>startAdditional("join"):undefined} onCreate={multiReady?()=>startAdditional("create-group"):undefined} onManage={manageSelected} onRename={startRename} access={accessControl(false,enterContest,!!lobbyError,joinedGroup.entered===true)} pending={pending||!!lobbyError} locked={groupsLocked}/>
-        </>}
-        {screen === "manage" && <>
-          <button type="button" className="group-entry-gold" style={{...entryButton,background:"linear-gradient(135deg,#d9a42d,#ffe078,#e8b63e)",color:"#342303",border:"2px solid #ffdf77",boxShadow:"0 0 12px rgba(255,204,70,.42)"}} disabled={pending} onClick={()=>startCreatorFlow("create-group")}>Créer un groupe</button>
-          <button type="button" className="group-entry-blue group-entry-neon" style={entryButton} disabled={pending} onClick={()=>startCreatorFlow("creator-login")}>Gérer mon groupe</button>
         </>}
         {screen === "create-group" && <form onSubmit={createRealGroup} style={{display:"grid",gap:12,textAlign:"left"}}>
           <h2 style={{margin:0,color:"#ffe5ad",fontSize:19,textAlign:"center"}}>Créer ton groupe</h2>
@@ -877,7 +840,7 @@ export default function Login({ setUser }) {
         {lobbyGroup&&lobbyError&&<p role="alert" style={{color:"#ffd0cf"}}>{lobbyError}</p>}
         {error && <p role="alert" style={{color:"#ffd0cf",margin:0}}>{error}</p>}
       </div>
-      {screen==="home"&&<PublicInvitation/>}
+      {screen!=="invite"&&<PublicInvitation/>}
       {screen!=="invite" && demoLoaded && demoEnabled && <div className="demo-entry-link" style={{ textAlign: "center", padding: "25px 10px 0" }}><button type="button" onClick={() => navigate("/demo")} style={{ background: "linear-gradient(110deg,#143b87,#2862bb)", border: "2px solid #dfbe7b", borderRadius: 15, boxShadow: "0 0 18px rgba(39,131,255,.45),0 0 14px rgba(246,198,102,.3)", color: "white", padding: "15px 24px", fontSize: 16, fontWeight: 800 }}>✦ ESSAYER LA DÉMO · SANS INSCRIPTION ✦</button></div>}
       <VisitorContact request={groupRequest} ready={!!firebaseIdentity}/>
       {screen!=="invite"&&<footer style={{ textAlign: "center", margin: "38px auto 0", padding: "12px 0 20px" }}>

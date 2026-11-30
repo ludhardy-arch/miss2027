@@ -526,7 +526,7 @@ export default function Login({ setUser }) {
   }
 
   return (
-    <div className="tv-login-shell tv-show-v3"><div className="tv-entry-stage" aria-hidden="true"><img className="tv-stage-crown" src="/images/couronne-prestige.svg" alt="" aria-hidden="true" style={{ width: "clamp(130px, 32vw, 195px)", height: "auto", objectFit: "contain", filter: "drop-shadow(0 0 8px rgba(238,190,107,.35))" }} /></div>
+    <div className="tv-login-shell tv-show-v3 quiet-lobby-preview"><div className="tv-entry-stage" aria-hidden="true"><img className="tv-stage-crown" src="/images/couronne-prestige.svg" alt="" aria-hidden="true" style={{ width: "clamp(130px, 32vw, 195px)", height: "auto", objectFit: "contain", filter: "drop-shadow(0 0 8px rgba(238,190,107,.35))" }} /></div>
       {backLabel&&<BackNav label={backLabel} onBack={goBack} disabled={pending||showInvitation}/>}
       {screen!=="invite"&&<><header className="tv-hero" style={{ position: "relative", overflow: "hidden", padding: "34px 15px 30px", margin: "-12px -15px 24px", borderRadius: 22, background: "radial-gradient(ellipse at 50% -20%, rgba(248,205,132,.28), transparent 65%), linear-gradient(145deg,#18121b 0%,#0b0c14 100%)", border: "1px solid rgba(232,192,123,.45)", boxShadow: "0 14px 36px rgba(0,0,0,.24)", color: "#fff7e8" }}>
         <img src="/images/couronne-prestige.svg" alt="" aria-hidden="true" style={{ display: "block", width: 108, height: 73, objectFit: "contain", margin: "0 auto 12px", filter: "drop-shadow(0 0 5px rgba(240,198,119,.28))" }} />
@@ -539,25 +539,102 @@ export default function Login({ setUser }) {
         <div id="howto-rules" hidden={!showRules}>
         <GroupDiagram/>
       <section className="tv-howto tv-howto-v3" aria-label="Comment jouer" style={{ background: "linear-gradient(160deg, #231131, #18112d)", border: "1px solid #bc79be", color: "white", borderRadius: 22, padding: "18px 12px", marginBottom: 0, marginTop: 10, boxShadow: "0 10px 28px rgba(37,12,56,.23)" }}>
-        <div style={{textAlign:"center",padding:"13px 12px",marginBottom:14,borderRadius:14,background:"rgba(224,189,126,.10)",border:"1px solid #dfbe7b",color:"#ffe5ad",fontSize:15,lineHeight:1.5,fontWeight:700}}>Ce jeu de pronostics n’a aucune influence sur les votes officiels ni sur l’élection de Miss France à la télévision. C’est simplement un jeu convivial entre amis ou en famille !</div>
-        <div style={{textAlign:"left",padding:"12px",marginBottom:14,borderRadius:14,background:"rgba(148,92,205,.17)",border:"1px solid #bc79be",fontSize:15,lineHeight:1.5}}>
-          <div style={{fontWeight:800,color:"#f7acd7",marginBottom:8,textAlign:"center"}}>Deux façons de jouer :</div>
-          <div style={{marginBottom:8}}>🌍 <strong>En salle publique :</strong> joue seul en rejoignant d’autres participants que tu ne connais pas.</div>
-          <div>👥 <strong>En groupe privé :</strong> crée ton groupe et invite tes amis ou ta famille, ou rejoins leurs groupes. Tu peux créer ton propre groupe et jouer aussi dans ceux de tes amis, jusqu’à trois groupes au total.</div>
-          <div style={{marginTop:12,paddingTop:12,borderTop:"1px solid #a77dc1",color:"#ffe5ad",fontWeight:700}}>Un seul vote par tour, les mêmes points dans tous tes groupes et un classement différent dans chacun !</div>
-        </div>
-        <div style={{display:"flex",alignItems:"center",gap:11,textAlign:"left",padding:"13px 12px",marginBottom:12,background:"#146447",border:"1px solid #51d99e",borderRadius:14,color:"#d9ffeb",fontSize:15,fontWeight:700,lineHeight:1.5}}><span aria-hidden="true" style={{fontSize:24,flexShrink:0}}>⏱</span><span>Attends l’ouverture du jeu après le décompte du chronomètre.</span></div>
-        <div style={{display:"flex",alignItems:"center",textAlign:"left",gap:12,padding:12,marginBottom:10,background:"#65408B",border:"1px solid #B58BDF",borderRadius:14}}><span aria-hidden="true" style={{flexShrink:0,width:43,height:43,borderRadius:10,background:"rgba(255,255,255,.12)",color:"#F1DFFF",display:"grid",placeItems:"center",fontSize:23}}>⏳</span><span style={{fontSize:15,fontWeight:600,lineHeight:1.5}}>Attends l’ouverture des votes à chaque tour pour valider tes choix : elle se fait en direct, en même temps qu’à la télévision.</span></div>
-        {[
-          { n: "01", text: "Premier tour : sélectionner 12 Miss et votre coup de cœur.", background: "#83283F", border: "#E66C8B", accent: "#FFD8E0" },
-          { n: "02", text: "Deuxième tour : sélectionner 5 Miss.", background: "#205C99", border: "#64A9EA", accent: "#DAEEFF" },
-          { n: "03", text: "Troisième tour : classer les 5 finalistes.", background: "#14755E", border: "#51C8A4", accent: "#DCFFF0" }
-        ].map(item => (
-          <div key={item.n} style={{ display: "flex", alignItems: "center", textAlign: "left", gap: 12, padding: 12, marginBottom: 10, background: item.background, border: `1px solid ${item.border}`, borderRadius: 14 }}>
-            <span style={{ flexShrink: 0, width: 43, height: 43, borderRadius: 10, background: "rgba(255,255,255,.12)", color: item.accent, display: "grid", placeItems: "center", fontSize: 18, fontWeight: 800 }}>{item.n}</span>
-            <span style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.5 }}>{item.text}</span>
+        <div className="rules-intro-2027">
+          <style>{`
+            .rules-intro-2027{color:#fff;text-align:center;display:grid;gap:14px;margin:0 0 18px;position:relative}
+            .rules-intro-2027 *{box-sizing:border-box}
+            .rules-intro-2027 .intro-independent{padding:10px 6px 13px;border-bottom:1px solid #e8bc7255;background:radial-gradient(ellipse at 50% 0%,#d9aa4820,transparent 75%)}
+            .rules-intro-2027 .intro-kicker{display:flex;align-items:center;justify-content:center;gap:8px;color:#ffe0a2;font:700 clamp(16px,4.7vw,21px)/1.2 Georgia,"Times New Roman",serif}
+            .rules-intro-2027 .intro-kicker::before,.rules-intro-2027 .intro-kicker::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#f5d38d)}
+            .rules-intro-2027 .intro-kicker::after{transform:rotate(180deg)}
+            .rules-intro-2027 .intro-independent p{color:#e6e5f4;font-size:clamp(12px,3.55vw,15px);line-height:1.45;margin:7px 0 0}
+            .rules-intro-2027 .intro-title{font:700 clamp(19px,5.2vw,25px)/1.25 Georgia,"Times New Roman",serif;color:#ffe0a2;margin:0;text-shadow:0 0 12px #ffbf5d44}
+            .rules-intro-2027 .intro-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+            .rules-intro-2027 .intro-option{position:relative;display:flex;align-items:center;flex-direction:column;gap:7px;min-width:0;padding:13px 7px 12px;border-radius:20px;border:1px solid var(--tone);background:radial-gradient(ellipse at 50% 0%,var(--halo),transparent 80%),linear-gradient(160deg,var(--fill),#111738);box-shadow:0 0 11px var(--halo),inset 0 0 13px var(--halo)}
+            .rules-intro-2027 .intro-option-icon{width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--tone);border-radius:50%;color:#fff;background:var(--halo);box-shadow:0 0 11px var(--halo)}
+            .rules-intro-2027 .intro-option-icon svg{width:25px;height:25px;display:block}
+            .rules-intro-2027 .intro-option strong{font-size:clamp(13px,3.8vw,17px);line-height:1.2;color:#fff}
+            .rules-intro-2027 .intro-option p{font-size:clamp(12px,3.45vw,15px);line-height:1.35;margin:0;color:#e9e9ff;font-weight:400}
+            .rules-intro-2027 .intro-recap{display:grid;gap:5px;text-align:center;border-top:1px solid #edc57c66;border-bottom:1px solid #edc57c66;padding:12px 3px;background:radial-gradient(ellipse at 50% 50%,#b58a3420,transparent 85%)}
+            .rules-intro-2027 .intro-recap strong{font-size:clamp(15px,4.3vw,19px);color:#ffe0a2;line-height:1.25}
+            .rules-intro-2027 .intro-recap span{font-size:clamp(12px,3.6vw,15px);color:#fff;line-height:1.4}
+          `}</style>
+          <div className="intro-independent">
+            <div className="intro-kicker">Un jeu indépendant</div>
+            <p>Pour s’amuser entre amis ou en famille, sans aucune influence sur les votes officiels ni sur l’élection de Miss France.</p>
           </div>
-        ))}
+          <h2 className="intro-title">Deux façons de jouer</h2>
+          <div className="intro-options">
+            <div className="intro-option" style={{"--tone":"#6bbfff","--halo":"#2389ed45","--fill":"#123f77"}}>
+              <span className="intro-option-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 7h14M5 17h14"/></svg></span>
+              <strong>Salle publique</strong>
+              <p>Joue avec d’autres participants.</p>
+            </div>
+            <div className="intro-option" style={{"--tone":"#e38afc","--halo":"#c058f344","--fill":"#52217b"}}>
+              <span className="intro-option-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6M18 13a5 5 0 0 1 3 5v2"/></svg></span>
+              <strong>Groupe privé</strong>
+              <p>Crée ton groupe ou rejoins tes amis et ta famille.</p>
+            </div>
+          </div>
+          <div className="intro-recap">
+            <strong>Un seul vote par tour !</strong>
+            <span>Les mêmes points dans tous tes groupes.<br/>Un classement différent dans chacun.</span>
+          </div>
+        </div>
+        <div className="rules-flow-2027">
+          <style>{`
+            .rules-flow-2027{--gold:#ffdf91;position:relative;text-align:left;isolation:isolate;margin:16px 0 0;padding:0 2px;color:#fff}
+            .rules-flow-2027 *{box-sizing:border-box}
+            .rules-flow-2027 .flow-notice{display:grid;grid-template-columns:clamp(54px,18%,78px) minmax(0,1fr);align-items:stretch;position:relative;min-height:64px;margin:0 0 13px;border:1.5px solid var(--edge);border-radius:29px;background:radial-gradient(ellipse at 12% 0%,var(--shine),transparent 55%),linear-gradient(160deg,var(--light),var(--dark) 64%,var(--light));box-shadow:0 0 10px var(--glow),inset 0 0 12px var(--glow);overflow:hidden}
+            .rules-flow-2027 .flow-notice::after,.rules-flow-2027 .flow-ribbon::after{content:"";position:absolute;pointer-events:none;bottom:0;left:25%;right:15%;height:2px;background:linear-gradient(90deg,transparent,#fff0b0,transparent);filter:drop-shadow(0 0 5px #ffe09a)}
+            .rules-flow-2027 .flow-notice-icon{display:grid;place-items:center;position:relative;font-size:clamp(24px,8vw,40px);padding:8px 10px 8px 4px;filter:drop-shadow(0 2px 3px #0007)}
+            .rules-flow-2027 .flow-notice-icon::after{content:"";position:absolute;inset:0 0 0 auto;width:22px;background:linear-gradient(100deg,#a16b20,#fff2ac,#e9aa45);clip-path:polygon(0 0,24% 0,100% 50%,24% 100%,0 100%,76% 50%);filter:drop-shadow(0 0 4px #ffcf65)}
+            .rules-flow-2027 .flow-copy{align-self:center;display:block;padding:11px 12px 11px 10px;font-size:clamp(13px,3.8vw,17px);font-weight:700;line-height:1.32;color:#fff;text-shadow:0 1px 3px #0007;overflow-wrap:break-word}
+            .rules-flow-2027 .flow-steps{position:relative;display:grid;gap:9px;padding:3px 1px 0;margin-top:0;--medal:clamp(53px,16vw,76px)}
+            .rules-flow-2027 .flow-steps::before{content:"";position:absolute;top:-16px;bottom:4px;left:calc(1px + var(--medal)/2 - 2px);width:4px;background:linear-gradient(90deg,#c58b32,#fff4c0,#f6ba48);box-shadow:0 0 8px #ffc754,0 0 14px #ffb13c;z-index:-1}
+            .rules-flow-2027 .flow-step{position:relative;display:grid;grid-template-columns:var(--medal) minmax(0,1fr);align-items:center;min-height:var(--medal)}
+            .rules-flow-2027 .flow-medal{position:relative;z-index:2;width:var(--medal);height:var(--medal);border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 34% 20%,var(--light),var(--dark) 76%);border:2px solid #ffdc83;box-shadow:0 0 0 1px #a76b27,inset 0 0 9px #fff1ae55,0 0 10px #ffc35a99;color:white;font:italic 700 clamp(25px,8.5vw,39px)/1 Georgia,"Times New Roman",serif;text-shadow:0 2px 3px #0008}
+            .rules-flow-2027 .flow-medal::before,.rules-flow-2027 .flow-medal::after{content:"";position:absolute;left:50%;transform:translateX(-50%);width:6px;height:6px;border-radius:50%;background:#fff8c6;box-shadow:0 0 7px 3px #ffca5a}
+            .rules-flow-2027 .flow-medal::before{top:-4px}.rules-flow-2027 .flow-medal::after{bottom:-4px}
+            .rules-flow-2027 .flow-laurels{position:absolute;width:110%;height:110%;left:-5%;top:-5%;pointer-events:none;filter:drop-shadow(0 1px 2px #4c2400)}
+            .rules-flow-2027 .flow-ribbon{position:relative;min-height:calc(var(--medal) - 7px);display:flex;align-items:center;margin-left:-13px;padding:9px 23px 9px 24px;background:linear-gradient(155deg,var(--edge),#ffdf95 48%,var(--edge) 84%);clip-path:polygon(0 0,100% 0,91% 100%,0 100%);border-radius:0 19px 25px 0;isolation:isolate;overflow:hidden}
+            .rules-flow-2027 .flow-ribbon::before{content:"";position:absolute;inset:1.5px;z-index:-1;background:radial-gradient(ellipse at 45% 0%,var(--shine),transparent 60%),radial-gradient(ellipse at 100% 100%,var(--glow),transparent 45%),linear-gradient(155deg,var(--light),var(--dark) 62%,var(--light));clip-path:polygon(0 0,100% 0,91% 100%,0 100%);border-radius:0 17px 23px 0}
+            .rules-flow-2027 .flow-ribbon .flow-copy{padding:0;font-size:clamp(13px,3.8vw,17px);line-height:1.28}
+            .rules-flow-2027 .flow-arrow{height:30px;position:relative;display:flex;justify-content:center;align-items:flex-start;color:#ffdf91;filter:drop-shadow(0 0 5px #f9b743);margin:0 auto -6px;z-index:2}
+            .rules-flow-2027 .flow-arrow svg{width:27px;height:30px}
+            .rules-flow-2027+.rules-final-show{margin-top:0;border:0;border-radius:20px;box-shadow:none;padding-top:5px;padding-bottom:15px;background:radial-gradient(ellipse at 50% 55%,#70257a55,transparent 72%)}
+            .rules-flow-2027+.rules-final-show::before,.rules-flow-2027+.rules-final-show::after{background:none;box-shadow:0 0 8px #ff9de577,0 0 20px #e24cc855;border-color:#ef9de088}
+            .rules-flow-2027+.rules-final-show .rules-final-copy{font:700 clamp(19px,5.6vw,27px)/1.25 Georgia,serif;color:#ffe4aa;letter-spacing:.025em}
+            .rules-flow-2027+.rules-final-show .rules-final-crown{filter:drop-shadow(0 0 9px #ffc75e99)}
+            @media(max-width:350px){.rules-flow-2027 .flow-ribbon{padding-right:17px;padding-left:19px}.rules-flow-2027 .flow-copy{font-size:12px;padding-right:8px}}
+          `}</style>
+          <div className="flow-notice" style={{"--edge":"#57fbb2","--light":"#087d50","--dark":"#073b32","--shine":"#51f59555","--glow":"#2dfc9c77"}}>
+            <span className="flow-notice-icon" aria-hidden="true">⏱️</span><span className="flow-copy">Ouverture du jeu après le décompte du chronomètre.</span>
+          </div>
+          <div className="flow-notice" style={{"--edge":"#ed77ff","--light":"#8a27bc","--dark":"#371066","--shine":"#e36aff77","--glow":"#e43fff88"}}>
+            <span className="flow-notice-icon" aria-hidden="true">⏳</span><span className="flow-copy" aria-label="À chaque tour, valide tes choix à l’ouverture des votes, en même temps qu’à la télévision.">Votes ouverts en même temps qu’à la télé.</span>
+          </div>
+          <div className="flow-steps">
+          {[
+            {n:"01",text:"Sélectionne 12 Miss et ton coup de cœur.",light:"#a52b50",dark:"#570c2b",edge:"#ff729a",shine:"#f67a9a88",glow:"#ff256988"},
+            {n:"02",text:"Sélectionne 5 Miss.",light:"#0767b3",dark:"#042c65",edge:"#59bdff",shine:"#56baff88",glow:"#00aaff99"},
+            {n:"03",text:"Classe les 5 finalistes.",light:"#07895c",dark:"#034934",edge:"#45f5a1",shine:"#60fcb688",glow:"#00ff8c88"}
+          ].map(item=>(
+            <div className="flow-step" key={item.n} style={{"--light":item.light,"--dark":item.dark,"--edge":item.edge,"--shine":item.shine,"--glow":item.glow}}>
+              <span className="flow-medal">{item.n}
+                <svg className="flow-laurels" viewBox="0 0 100 100" fill="#ffdb83" aria-hidden="true">
+                  {[false,true].map(mirror=><g key={String(mirror)} transform={mirror?"translate(100 0) scale(-1 1)":undefined}>
+                    <path d="M45 94Q14 91 8 47" fill="none" stroke="#f4c66b" strokeWidth="1.5"/>
+                    {[ [9,48,-31],[11,59,-42],[15,69,-55],[21,78,-67],[29,85,-78],[38,90,-88] ].map(([x,y,a],i)=><g key={i} transform={"translate("+x+" "+y+") rotate("+a+")"}><path d="M0 0Q-8 -7 0 -18Q5 -8 0 0Z"/><path d="M0 0Q8 -6 5 -15Q-1 -8 0 0Z" fill="#e9b34e" transform="rotate(58)"/></g>)}
+                  </g>)}
+                </svg>
+              </span>
+              <div className="flow-ribbon"><span className="flow-copy">{item.text}</span></div>
+            </div>
+          ))}
+          </div>
+          <div className="flow-arrow" aria-hidden="true"><svg viewBox="0 0 28 32"><path d="M11 0H17V19L26 14L14 31L2 14L11 19Z" fill="currentColor"/></svg></div>
+        </div>
         <div className="rules-final-show">
           <style>{`
             .rules-final-show{position:relative;isolation:isolate;overflow:hidden;text-align:center;margin:20px 0 14px;padding:16px 12px 22px;border-radius:17px;border:1.5px solid #e8be78;color:#fff0d9;background:radial-gradient(ellipse at 75% 100%,#641f65 0%,transparent 57%),radial-gradient(ellipse at 8% 0%,#52216d 0%,transparent 43%),linear-gradient(145deg,#160d37,#24154c 55%,#19102c);box-shadow:inset 0 0 22px #ad57ce24,0 0 12px #e9b96920}
@@ -574,14 +651,14 @@ export default function Login({ setUser }) {
           <img className="rules-final-crown" src="/images/couronne-prestige.svg" alt="" aria-hidden="true"/>
           <strong className="rules-final-title">LE SHOW FINAL</strong>
           <div className="rules-final-divider" aria-hidden="true">✦</div>
-          <p className="rules-final-copy">Découvre ton classement dans chaque groupe et au niveau national, juste après l’élection de Miss France !</p>
+          <p className="rules-final-copy">Les résultats</p>
         </div>
       </section>
         </div>
       </div>
       </>}
       {screen==="join"&&!additionalFlow&&<div style={{width:"min(100%,600px)",margin:"0 auto 16px"}}>
-        <button type="button" disabled={pending} onClick={()=>{setError("");setEntryMode("recover-account");}} style={{...entryButton,display:"block",minHeight:74,fontSize:18,margin:0,border:"2px solid #80caff",boxShadow:"0 0 7px rgba(82,173,255,.85),0 0 19px rgba(39,131,255,.6),0 0 30px rgba(39,131,255,.23)"}}>Se connecter à son compte</button>
+        <button className="quiet-account" type="button" disabled={pending} onClick={()=>{setError("");setEntryMode("recover-account");}} style={{...entryButton,display:"block",minHeight:74,fontSize:18,margin:0,border:"2px solid #80caff",boxShadow:"0 0 7px rgba(82,173,255,.85),0 0 19px rgba(39,131,255,.6),0 0 30px rgba(39,131,255,.23)"}}>Se connecter à son compte</button>
       </div>}
       <div className={"tv-entry tv-entry-v3 group-entry-panel"+(screen==="joined-group"&&joinedGroup?" group-entry-lobby":"")} style={{display:"grid",gap:12}}>
         <style>{`
@@ -803,6 +880,66 @@ export default function Login({ setUser }) {
         {!simulatedPlayerApp&&<a href={adminSessionUrl(window.location.href)} target="_blank" rel="noopener noreferrer" style={{color:"#9ba8c8",fontSize:12,textDecoration:"underline",textUnderlineOffset:3}}>Administrateur</a>}
         <TrafficNotice/>
       </footer>}
+
+      <style>{`
+        /* Test-only visual treatment. Scoped to Login, never the game or admin. */
+        body:has(.quiet-lobby-preview){background:#111827;color:#f5f3ee}
+        .quiet-lobby-preview.tv-login-shell.tv-show-v3{max-width:640px;padding:20px 16px 70px;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+        .quiet-lobby-preview .tv-entry-stage{display:none!important}
+        .quiet-lobby-preview.tv-login-shell.tv-show-v3 .tv-hero{margin:0 auto 20px!important;padding:20px 12px 24px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
+        .quiet-lobby-preview.tv-login-shell .tv-hero::before,.quiet-lobby-preview.tv-login-shell .tv-hero::after{display:none!important}
+        .quiet-lobby-preview .tv-hero img{width:74px!important;height:52px!important;margin:0 auto 8px!important;filter:none!important;animation:none!important}
+        .quiet-lobby-preview.tv-login-shell .tv-hero h1{color:#f1ddba!important;background:none!important;font-size:clamp(29px,8.5vw,47px)!important;letter-spacing:.045em!important;text-shadow:none!important;margin:0!important;line-height:1.04!important}
+        .quiet-lobby-preview.tv-login-shell .tv-hero h1 span{display:inline!important;font-size:1em!important;letter-spacing:inherit!important}
+        .quiet-lobby-preview .tv-hero h1+div{margin:15px auto!important;background:#b99a65!important;width:42px!important;opacity:.65}
+        .quiet-lobby-preview .tv-hero p{font:400 clamp(16px,4.6vw,22px)/1.45 system-ui,sans-serif!important;color:#cbd1de!important}
+        .quiet-lobby-preview .tv-hero p span{color:#e5c998!important}
+        .quiet-lobby-preview.tv-login-shell .miss-rules-invite{min-height:54px!important;padding:12px 40px!important;border:1px solid #6c6288!important;border-radius:12px!important;background:#302942!important;box-shadow:none!important;font-weight:650!important}
+        .quiet-lobby-preview .miss-rules-invite span span{font-size:17px!important;font-weight:650!important}
+        .quiet-lobby-preview .miss-rules-invite::after{display:none!important;animation:none!important}
+        .quiet-lobby-preview .miss-rules-arrow{animation:none!important}
+        .quiet-lobby-preview.tv-login-shell.tv-show-v3 .tv-howto-v3{background:#192233!important;border:1px solid #354157!important;box-shadow:none!important;border-radius:15px!important;padding:15px 12px!important}
+        .quiet-lobby-preview .rules-intro-2027 .intro-option{background:#222e45!important;box-shadow:none!important;border:1px solid #42506a!important}
+        .quiet-lobby-preview .rules-intro-2027 .intro-option-icon{background:#2c3952!important;box-shadow:none!important;border-color:#53617b!important}
+        .quiet-lobby-preview .rules-intro-2027 .intro-title{ text-shadow:none!important }
+        .quiet-lobby-preview .rules-intro-2027 .intro-independent,.quiet-lobby-preview .rules-intro-2027 .intro-recap{background:none!important}
+        .quiet-lobby-preview .rules-flow-2027 .flow-notice{box-shadow:none!important;border:1px solid #526276!important;background:var(--dark)!important;border-radius:13px!important}
+        .quiet-lobby-preview .rules-flow-2027 .flow-notice::after,.quiet-lobby-preview .rules-flow-2027 .flow-ribbon::after{display:none!important}
+        .quiet-lobby-preview .rules-flow-2027 .flow-medal{box-shadow:none!important}
+        .quiet-lobby-preview .rules-flow-2027 .flow-medal::before,.quiet-lobby-preview .rules-flow-2027 .flow-medal::after,.quiet-lobby-preview .rules-flow-2027 .flow-steps::before{box-shadow:none!important}
+        .quiet-lobby-preview .rules-flow-2027 .flow-ribbon{background:var(--edge)!important}
+        .quiet-lobby-preview .rules-flow-2027 .flow-ribbon::before{background:var(--dark)!important}
+        .quiet-lobby-preview .rules-flow-2027 .flow-arrow,.quiet-lobby-preview .rules-final-crown{filter:none!important}
+        .quiet-lobby-preview .rules-final-show::before,.quiet-lobby-preview .rules-final-show::after{display:none!important}
+        .quiet-lobby-preview .rules-final-show{background:transparent!important;border:0!important;box-shadow:none!important}
+        .quiet-lobby-preview .rules-final-title,.quiet-lobby-preview .rules-final-divider{text-shadow:none!important}
+        .quiet-lobby-preview.tv-login-shell.tv-show-v3 .tv-entry-v3{box-sizing:border-box;width:100%;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;gap:11px!important}
+        .quiet-lobby-preview .tv-entry-v3::before,.quiet-lobby-preview .tv-entry-v3::after{display:none!important}
+        .quiet-lobby-preview.tv-login-shell button.quiet-account{min-height:52px!important;background:#202b40!important;border:1px solid #46536c!important;border-radius:12px!important;color:#f3f5fa!important;box-shadow:none!important;font-size:15px!important;font-weight:650!important}
+        .quiet-lobby-preview.tv-login-shell .group-entry-panel button{box-shadow:none!important;border-radius:12px!important;text-shadow:none!important;transition:background .15s,opacity .15s,transform .15s!important}
+        .quiet-lobby-preview.tv-login-shell .group-entry-panel button.group-entry-blue,.quiet-lobby-preview.tv-login-shell.tv-show-v3 .group-entry-panel button.waiting-group-action{background:#202c43!important;color:#f3f5fa!important;border:1px solid #43536e!important;box-shadow:none!important;font-weight:650!important}
+        .quiet-lobby-preview.tv-login-shell .group-entry-panel button.group-entry-gold{background:#d9bd87!important;color:#252016!important;border:1px solid #dfc798!important;box-shadow:none!important;font-weight:700!important}
+        .quiet-lobby-preview.tv-login-shell .group-entry-panel button.group-entry-green{background:#255d50!important;color:#fff!important;border:1px solid #478d79!important;box-shadow:none!important;font-weight:650!important}
+        .quiet-lobby-preview.tv-login-shell .group-entry-panel button.group-entry-countdown:disabled{background:#1b2c33!important;border:1px solid #426d65!important}
+        .quiet-lobby-preview .group-entry-clock{color:#efc78e!important;text-shadow:none!important}
+        .quiet-lobby-preview .group-entry-clock-number{font-weight:700!important}
+        .quiet-lobby-preview.tv-login-shell .group-entry-panel button.group-entry-invite{background:#483653!important;border:1px solid #786487!important;box-shadow:none!important}
+        .quiet-lobby-preview.tv-login-shell .group-entry-panel button.group-entry-participants{background:#202c43!important;border:0!important;box-shadow:none!important;color:#efdfc3!important}
+        .quiet-lobby-preview.tv-login-shell .group-entry-panel button.group-entry-danger,.quiet-lobby-preview.tv-login-shell .group-entry-panel button.group-entry-remove{background:#633244!important;border:1px solid #915268!important;box-shadow:none!important}
+        .quiet-lobby-preview.tv-login-shell.tv-show-v3 .group-entry-panel button.waiting-group-add{background:#252e46!important;border:1px solid #4d5974!important;color:#fff!important;box-shadow:none!important}
+        .quiet-lobby-preview.tv-login-shell.tv-show-v3 .group-entry-panel button.waiting-group-add:disabled{opacity:.55!important}
+        .quiet-lobby-preview .group-entry-lobby .waiting-group-card{background:#1b2639!important;border:1px solid #3c4a61!important;box-shadow:none!important;border-radius:15px!important;padding:17px 14px!important;gap:12px!important}
+        .quiet-lobby-preview .group-entry-lobby .waiting-group-card h2{font-size:clamp(16px,4.7vw,21px)!important;text-transform:none!important;letter-spacing:0!important;color:#efdfc3!important;background:none!important}
+        .quiet-lobby-preview .group-entry-lobby .waiting-group-roster{border:0!important;background:#151e30!important;border-radius:10px!important;padding:12px!important}
+        .quiet-lobby-preview .group-entry-lobby .waiting-group-roster h3{font-size:15px!important;color:#d9dfeb!important;background:none!important;text-transform:none!important}
+        .quiet-lobby-preview .group-entry-lobby .waiting-group-count{font-weight:500!important;color:#b6bfd0!important}
+        .quiet-lobby-preview .group-entry-panel input{background:#172031!important;border-color:#45526b!important;color:#f4f6fb!important;box-shadow:none!important}
+        .quiet-lobby-preview .group-entry-panel input::placeholder{color:#a7b2c6!important}
+        .quiet-lobby-preview .group-entry-panel h2,.quiet-lobby-preview .group-entry-panel h3{background:none!important;text-transform:none!important;letter-spacing:0!important;text-shadow:none!important}
+        .quiet-lobby-preview .demo-entry-link button{background:#202b40!important;border:1px solid #53617b!important;box-shadow:none!important;font-weight:650!important}
+        .quiet-lobby-preview button:hover:not(:disabled){transform:none!important;filter:brightness(1.08);box-shadow:none!important}
+        .quiet-lobby-preview button:focus-visible,.quiet-lobby-preview input:focus-visible{outline:2px solid #e4c78d!important;outline-offset:3px}
+      `}</style>
     </div>
   );
 }

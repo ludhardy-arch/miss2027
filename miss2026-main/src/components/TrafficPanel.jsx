@@ -35,11 +35,10 @@ export default function TrafficPanel({request}){
  return <>
   <button type="button" className="regie-kpi regie-traffic-tile" aria-expanded={expanded} aria-controls="regie-traffic" onClick={()=>setExpanded(v=>!v)}>
    <span className="regie-kpi-icon" aria-hidden="true">📈</span>
-   <span className="regie-service-label">FRÉQUENTATION DU SITE</span>
    <strong className="regie-service-count" style={{color:error?"#ffd48a":"#80f3b3"}}>{num(data?.active)} actif(s)</strong>
-   <span aria-hidden="true">{expanded?"⌃":"⌄"}</span>
+   <span>FRÉQUENTATION DU SITE {expanded?"⌃":"⌄"}</span>
   </button>
-  {expanded&&<div id="regie-traffic" className="regie-expand regie-kpi-detail regie-traffic-detail" style={{display:"grid",gap:12}}>}
+  {expanded&&<div id="regie-traffic" className="regie-expand regie-kpi-detail regie-traffic-detail" style={{display:"grid",gap:12}}>
    <div style={{fontSize:12,color:error?"#ffcc86":"#80f3b3"}}>{error|| (data?"● EN DIRECT · actualisation 15 s":"Connexion aux statistiques…")}</div>
    <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8}}>
     {[["Onglets actifs",data?.active,"Signal reçu depuis moins de 2 min 30"],["Visites · 1 h",lastHour,"Dernières tranches de 5 minutes"],["Visites · 24 h",total24,"Dernières 24 heures"],["Visites · 7 j",total7,"Derniers 7 jours"]].map(([label,value,hint])=><div style={cell} key={label}><span style={{fontSize:12,color:"#bcd0ed"}}>{label}</span><strong style={{fontSize:28,color:"#a4f8cf",fontVariantNumeric:"tabular-nums"}}>{num(value)}</strong><small style={{fontSize:10,color:"#bcd0ed"}}>{hint}</small></div>)}

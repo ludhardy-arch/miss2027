@@ -109,9 +109,10 @@
   outline:3px solid #fff;outline-offset:-4px;
 }
 
-/* Match the existing violet KPI tiles; expanded content spans both columns. */
+/* Unified dashboard tiles: consistent size and typography, full-width expanded panels. */
 .regie-service-kpis .regie-traffic-tile{grid-column:1;grid-row:1}
 .regie-service-kpis .regie-inbox-tile{grid-column:2;grid-row:1}
 .regie-service-kpis .regie-kpi-detail{grid-column:1/-1}
-.regie-service-kpis .regie-service-label{font-size:clamp(11px,2.4vw,16px);font-weight:900;line-height:1.2;text-align:center;max-width:100%;overflow-wrap:normal}
-.regie-service-kpis .regie-service-count{font-size:clamp(17px,3.8vw,25px);text-align:center;line-height:1.15;font-variant-numeric:tabular-nums}
+.regie-service-kpis .regie-kpi{height:130px;min-height:130px;gap:7px;overflow-wrap:normal}
+.regie-service-kpis .regie-service-count{font-size:clamp(22px,4vw,31px);text-align:center;line-height:1.1;font-variant-numeric:tabular-nums}
+@media(max-width:480px){.regie-service-kpis .regie-kpi{height:110px;min-height:110px}}

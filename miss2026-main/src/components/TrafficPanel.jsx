@@ -15,7 +15,7 @@ function rows(data,period){
 }
 const sum=(data,start,step)=>Object.entries(data||{}).reduce((n,[k,v])=>Number(k)>=start&&Number(k)<start+step?n+Number(v):n,0);
 const cell={border:"1px solid #466d99",borderRadius:13,padding:"12px 8px",background:"rgba(18,42,79,.75)",display:"grid",gap:4,textAlign:"center",minWidth:0};
-export default function TrafficPanel({request}){
+export default function TrafficPanel({request,registeredCount}){
  const [data,setData]=useState(null),[error,setError]=useState(""),[period,setPeriod]=useState("6h"),[expanded,setExpanded]=useState(false),[selected,setSelected]=useState(null);
  const requestRef=useRef(request);requestRef.current=request;
  const [excluded,setExcluded]=useState(trafficAdminExcluded),[resetBusy,setResetBusy]=useState(false),[actionNotice,setActionNotice]=useState("");
@@ -44,8 +44,10 @@ export default function TrafficPanel({request}){
  const lastHour=data?sum(data.five,Math.floor(data.sampledAt/FIVE)*FIVE-11*FIVE,12*FIVE):null;
  const total7=data?Object.values(data.hour||{}).reduce((a,b)=>a+b,0):null;
  const width=640,height=155,w=width/Math.max(1,points.length);
+ const nearCapacity=Number.isFinite(registeredCount)&&registeredCount>=900;
+ const trafficAlert=nearCapacity||!!error||data?.archiveHealthy===false;
  return <>
-  <button type="button" className="regie-kpi regie-traffic-tile" aria-expanded={expanded} aria-controls="regie-traffic" onClick={()=>setExpanded(v=>!v)}>
+  <button type="button" className="regie-kpi regie-traffic-tile" aria-expanded={expanded} aria-controls="regie-traffic" data-regie-alert={trafficAlert?"true":undefined} title={error||(nearCapacity?registeredCount+" inscrits sur 1 000 : capacité proche":data?.archiveHealthy===false?"Historique indisponible":undefined)} onClick={()=>setExpanded(v=>!v)}>
    <span className="regie-kpi-icon" aria-hidden="true">📈</span>
    <strong className="regie-service-count" style={{color:error?"#ffd48a":"#80f3b3"}}>{num(data?.active)} actif(s)</strong>
    <span>FRÉQUENTATION DU SITE {expanded?"⌃":"⌄"}</span>
@@ -59,6 +61,7 @@ export default function TrafficPanel({request}){
     <small style={{color:"#c4d5ef"}}>Efface l’historique des visites de tous les visiteurs, sans toucher au jeu. Les onglets encore actifs restent visibles.</small>
     {actionNotice&&<p role="status" style={{margin:0,fontSize:13,color:"#ffe1a0"}}>{actionNotice}</p>}
    </div>
+   {nearCapacity&&<p role="status" style={{margin:0,color:"#ffb5b5",fontWeight:800}}>{registeredCount} inscrits sur 1 000 : capacité proche.</p>}
    <div style={{fontSize:12,color:error?"#ffcc86":"#80f3b3"}}>{error|| (data?"● EN DIRECT · actualisation 15 s":"Connexion aux statistiques…")}</div>
    <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8}}>
     {[["Onglets actifs",data?.active,"Signal reçu depuis moins de 2 min 30"],["Visites · 1 h",lastHour,"Dernières tranches de 5 minutes"],["Visites · 24 h",total24,"Dernières 24 heures"],["Visites · 7 j",total7,"Derniers 7 jours"]].map(([label,value,hint])=><div style={cell} key={label}><span style={{fontSize:12,color:"#bcd0ed"}}>{label}</span><strong style={{fontSize:28,color:"#a4f8cf",fontVariantNumeric:"tabular-nums"}}>{num(value)}</strong><small style={{fontSize:10,color:"#bcd0ed"}}>{hint}</small></div>)}

@@ -374,6 +374,16 @@ export default function Admin({ user, setUser }) {
   const playerEntries = Object.entries(players || {});
   const totalPlayers = playerEntries.length;
   const votedCount = playerEntries.filter(([, player]) => playerHasVoted(player)).length;
+  // Remember opening of this exact game and round, even if no player voted.
+  const voteScope=gameId&&gameId!=="loading"?String(gameId)+":"+tour:"";
+  const [openedVoteScope,setOpenedVoteScope]=useState(()=>{try{return localStorage.getItem("miss2027-regie-opened-vote-scope")||"";}catch{return "";}});
+  const matchingVoteView=!!voteScope&&String(nationalView?.gameId)===String(gameId)&&Number(nationalView?.tour)===Number(tour);
+  useEffect(()=>{
+    if(!matchingVoteView||!votesOpen||nationalView?.votesOpen!==true||openedVoteScope===voteScope)return;
+    setOpenedVoteScope(voteScope);
+    try{localStorage.setItem("miss2027-regie-opened-vote-scope",voteScope);}catch{}
+  },[matchingVoteView,votesOpen,nationalView?.votesOpen,voteScope,openedVoteScope]);
+  const missingVotesAlert=matchingVoteView&&!nationalError&&!votesOpen&&nationalView?.votesOpen===false&&!finaleStarted&&!finalRankingValidated&&totalPlayers>votedCount&&(openedVoteScope===voteScope||votedCount>0);
   const standings = playerEntries.map(([uid, player]) => ({ uid, pseudo:player.pseudo+" · "+player.groupName, points: calculatePoints(player, adminSelections) }))
     .sort((a,b) => b.points-a.points || a.pseudo.localeCompare(b.pseudo,"fr"));
   // Cumulative popularity: 1 point per selection in rounds 1 and 2;
@@ -422,13 +432,13 @@ export default function Admin({ user, setUser }) {
         {nationalView.excludedPlayers.map(player=><div key={player.uid} style={{display:"grid",gap:8,padding:12,marginTop:8,border:"1px solid #607eae",borderRadius:12}}><strong style={{overflowWrap:"anywhere"}}>{player.pseudo}</strong><button type="button" disabled={!!removing||finaleStarted||gameId==="loading"} onClick={()=>void restoreMember(player)} style={{background:"#176b43",color:"#fff",border:"1px solid #75ffb3",borderRadius:10,padding:12,fontWeight:800}}>{removing===player.uid?"Réautorisation…":"Autoriser la réinscription"}</button></div>)}
       </details>}
       <section className="regie-kpis regie-service-kpis" aria-label="Statistiques du concours">
-        <TrafficPanel request={adminRequest}/>
+        <TrafficPanel request={adminRequest} registeredCount={nationalView?totalPlayers:null}/>
         <AdminFeedback visitor request={adminRequest} unread={nationalView?.visitorUnread}/>
         <button type="button" className="regie-kpi" aria-expanded={groupsExpanded} onClick={()=>setGroupsExpanded(x=>!x)}><span className="regie-kpi-icon">♟</span><strong>{nationalView?groups.length:"…"}</strong><span>GROUPES CRÉÉS {groupsExpanded?"⌃":"⌄"}</span></button>
-        <button type="button" className="regie-kpi" aria-expanded={votesExpanded} onClick={()=>setVotesExpanded(x=>!x)}><span className="regie-kpi-icon green">✓</span><strong>{nationalView?`${votedCount}/${totalPlayers}`:"…"}</strong><span>VOTES VALIDÉS {votesExpanded?"⌃":"⌄"}</span></button>
+        <button type="button" className="regie-kpi" aria-expanded={votesExpanded} data-regie-alert={missingVotesAlert?"true":undefined} title={missingVotesAlert?(totalPlayers-votedCount)+" vote(s) manquant(s) après clôture":undefined} onClick={()=>setVotesExpanded(x=>!x)}><span className="regie-kpi-icon green">✓</span><strong>{nationalView?`${votedCount}/${totalPlayers}`:"…"}</strong><span>VOTES VALIDÉS {votesExpanded?"⌃":"⌄"}</span></button>
         <button type="button" className="regie-kpi" aria-expanded={rankExpanded} onClick={()=>setRankExpanded(x=>!x)}><span className="regie-kpi-icon gold">🏆</span><strong className="regie-kpi-title">CLASSEMENT DES JOUEURS</strong><span aria-hidden="true">{rankExpanded?"⌃":"⌄"}</span></button>
         <button type="button" className="regie-kpi" aria-expanded={favoritesExpanded} onClick={()=>setFavoritesExpanded(x=>!x)}><span className="regie-kpi-icon gold">★</span><strong>TOP 5</strong><span>MISS FAVORITES {favoritesExpanded?"⌃":"⌄"}</span></button>
-        <button type="button" className="regie-kpi" aria-expanded={chatExpanded} aria-controls="regie-room-chat" onClick={()=>setChatExpanded(x=>!x)}><span className="regie-kpi-icon" aria-hidden="true">💬</span><strong className="regie-kpi-alert-count" style={{color:alertRooms.length?"#ffb4b4":undefined}}>{alertRooms.length?alertRooms.reduce((sum,g)=>sum+g.count,0)+" alerte(s)":alertDirectory!==null&&!alertError?"0 alerte":"—"}</strong><span>CHAT DES SALLES {chatExpanded?"⌃":"⌄"}</span></button>
+        <button type="button" className="regie-kpi" aria-expanded={chatExpanded} data-regie-alert={alertRooms.length>0?"true":undefined} aria-controls="regie-room-chat" onClick={()=>setChatExpanded(x=>!x)}><span className="regie-kpi-icon" aria-hidden="true">💬</span><strong className="regie-kpi-alert-count" style={{color:alertRooms.length?"#ffb4b4":undefined}}>{alertRooms.length?alertRooms.reduce((sum,g)=>sum+g.count,0)+" alerte(s)":alertDirectory!==null&&!alertError?"0 alerte":"—"}</strong><span>CHAT DES SALLES {chatExpanded?"⌃":"⌄"}</span></button>
         <ConsumptionPanel stats={nationalView?.loadStats} error={nationalError}/>
       </section>
       <AdminFeedback request={adminRequest} unread={nationalView?.feedbackUnread}/>

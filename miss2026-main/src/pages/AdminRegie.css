@@ -116,3 +116,13 @@
 .regie-service-kpis .regie-kpi{height:130px;min-height:130px;gap:7px;overflow-wrap:normal}
 .regie-service-kpis .regie-service-count{font-size:clamp(22px,4vw,31px);text-align:center;line-height:1.1;font-variant-numeric:tabular-nums}
 @media(max-width:480px){.regie-service-kpis .regie-kpi{height:110px;min-height:110px}}
+
+/* Action required: keep the complete tile red until its underlying alert clears. */
+.tv-admin-page.tv-show-v3 button[data-regie-alert="true"][aria-expanded] {
+  background:#b51e35!important;
+  border-color:#ff899b!important;
+  box-shadow:0 0 15px #ff40596b!important;
+  color:#fff!important;
+}
+.tv-admin-page.tv-show-v3 button[data-regie-alert="true"][aria-expanded]>strong,
+.tv-admin-page.tv-show-v3 button[data-regie-alert="true"][aria-expanded]>span {color:#fff!important;}

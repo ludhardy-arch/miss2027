@@ -1,5 +1,5 @@
 import http from "node:http";
-import {contactKey,validContactNonce,contactArchive,contactUnread,contactList,createContact,changeContact} from "./visitorInbox.mjs";
+import {inboxKey,contactKey,validContactNonce,contactArchive,contactUnread,contactList,createContact,changeContact} from "./visitorInbox.mjs";
 import {createTrafficArchive} from "./siteTraffic.mjs";
 import {randomBytes,randomUUID,createHash,scrypt,timingSafeEqual} from "node:crypto";
 import {promisify} from "node:util";
@@ -243,9 +243,9 @@ const server=http.createServer(async(req,res)=>{
       if(limited("visitor:global",30)||limited("visitor:"+uid,3,600000))return reply(res,429,{error:"too_many_requests"});
       const b=await body(req);
       if(!validContactNonce(b.nonce))return reply(res,400,{error:"invalid_fields"});
-      const id=contactKey(uid,b.nonce),now=Date.now();
+      const id=contactKey(uid,b.nonce),now=Date.now(),key=inboxKey(credentials.private_key);
       const access=await directRootAccess("visitorInbox/miss2027");
-      const result=await conditionalWrite({...access,operation:state=>createContact(state,{id,name:b.name,email:b.email,text:b.text,now})});
+      const result=await conditionalWrite({...access,operation:state=>createContact(state,{id,name:b.name,email:b.email,text:b.text,now,key})});
       if(result.status===200)readCache.invalidate();
       return reply(res,result.status,result.body);
     }
@@ -253,7 +253,7 @@ const server=http.createServer(async(req,res)=>{
       if(!isRegie)return reply(res,403,{error:"admin_required"});
       if(limited("visitor:admin:"+uid,30))return reply(res,429,{error:"too_many_requests"});
       const access=await directRootAccess("visitorInbox/miss2027");
-      if(req.method==="GET"){const archive=(await access.read()).state;return reply(res,200,{messages:contactList(archive),unread:contactUnread(archive)});}
+      if(req.method==="GET"){const archive=(await access.read()).state;return reply(res,200,{messages:contactList(archive,inboxKey(credentials.private_key)),unread:contactUnread(archive)});}
       if(req.method==="POST"){
         const b=await body(req),now=Date.now();
         const result=await conditionalWrite({...access,operation:state=>changeContact(state,{id:b.id,action:b.action,now})});

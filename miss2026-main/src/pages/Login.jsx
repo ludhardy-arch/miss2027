@@ -522,10 +522,22 @@ export default function Login({ setUser }) {
 
 
   return (
-    <div className="tv-login-shell tv-show-v3"><div className="tv-entry-stage" aria-hidden="true"><img className="tv-stage-crown" src="/images/couronne-prestige.svg" alt="" aria-hidden="true" style={{ width: "clamp(130px, 32vw, 195px)", height: "auto", objectFit: "contain", filter: "drop-shadow(0 0 8px rgba(238,190,107,.35))" }} /></div>
+    <div className="tv-login-shell tv-show-v3 single-crown-lobby">
+      <style>{`
+        .single-crown-lobby.tv-login-shell.tv-show-v3 .tv-hero{position:relative;isolation:isolate;overflow:visible!important;width:100%!important;margin:0 auto 20px!important;padding:clamp(28px,9vw,54px) 8px 26px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;backdrop-filter:none!important}
+        .single-crown-lobby.tv-login-shell .tv-hero::before,.single-crown-lobby.tv-login-shell .tv-hero::after{display:none!important}
+        .single-crown-lobby .single-crown-rays{position:absolute;z-index:-1;pointer-events:none;top:0;left:-15px;right:-15px;height:100%;background:linear-gradient(180deg,transparent 30%,#07113e00 65%,#07113e00),url("/images/grand-show-stage.svg") center top / cover no-repeat;mask-image:linear-gradient(to bottom,#000 0%,#000 38%,transparent 100%);-webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 38%,transparent 100%)}
+        .single-crown-lobby .tv-hero .single-crown-original{display:block;width:clamp(146px,43vw,235px)!important;height:auto!important;max-width:100%;object-fit:contain;margin:0 auto 16px!important;filter:drop-shadow(0 0 8px rgba(238,190,107,.35))}
+        .single-crown-lobby.tv-login-shell .tv-hero h1{font-size:clamp(33px,8.5vw,64px)!important;line-height:1.04!important;margin:0!important}
+        .single-crown-lobby.tv-login-shell .tv-hero h1 span{display:block;font-size:1.24em!important;margin-top:8px}
+        .single-crown-lobby .tv-hero h1+div{margin:18px auto!important}
+        .single-crown-lobby .tv-hero p{max-width:100%!important}
+        .single-crown-lobby:has(.tv-hero) .tv-hero{min-height:0}
+      `}</style>
       {backLabel&&<BackNav label={backLabel} onBack={goBack} disabled={pending||showInvitation}/>}
       {screen!=="invite"&&<><header className="tv-hero" style={{ position: "relative", overflow: "hidden", padding: "34px 15px 30px", margin: "-12px -15px 24px", borderRadius: 22, background: "radial-gradient(ellipse at 50% -20%, rgba(248,205,132,.28), transparent 65%), linear-gradient(145deg,#18121b 0%,#0b0c14 100%)", border: "1px solid rgba(232,192,123,.45)", boxShadow: "0 14px 36px rgba(0,0,0,.24)", color: "#fff7e8" }}>
-        <img src="/images/couronne-prestige.svg" alt="" aria-hidden="true" style={{ display: "block", width: 108, height: 73, objectFit: "contain", margin: "0 auto 12px", filter: "drop-shadow(0 0 5px rgba(240,198,119,.28))" }} />
+        <div className="single-crown-rays" aria-hidden="true"/>
+        <img className="single-crown-original" src="/images/couronne-prestige.svg" alt="" aria-hidden="true" />
         <h1 style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontSize: "clamp(34px, 9vw, 49px)", fontWeight: 500, lineHeight: 1.08, letterSpacing: "-.02em", margin: "14px 0 0", color: "#f9e4be", textShadow: "0 2px 22px rgba(238,187,100,.25)" }}>MISS FRANCE <span style={{ display: "block", fontSize: "1.25em", letterSpacing: ".05em" }}>2027</span></h1>
         <div style={{ width: 76, height: 1, margin: "20px auto", background: "linear-gradient(90deg,transparent,#e9c487,transparent)" }} />
         <p style={{ margin: "0 auto", maxWidth: 330, fontFamily: "Georgia, 'Times New Roman', serif", fontStyle: "italic", fontSize: "clamp(21px, 5.5vw, 27px)", lineHeight: 1.35, color: "#fff9ee" }}>Qui aura le <span style={{ color: "#f2c784" }}>meilleur pronostic ?</span></p>

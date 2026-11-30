@@ -28,9 +28,8 @@ export default function AdminFeedback({request,unread,visitor=false}){
  return <Wrapper {...(visitor?{}:{className:"regie-panel",style:{margin:"12px 0",padding:14,border:"1px solid #9e77e8",borderRadius:14}})}>
   {visitor?<button type="button" className="regie-kpi regie-inbox-tile" aria-expanded={open} aria-controls="regie-visitor-inbox" onClick={()=>setOpen(v=>!v)}>
    <span className="regie-kpi-icon" aria-hidden="true">✉</span>
-   <span className="regie-service-label">BOÎTE DE MESSAGES</span>
    <strong className="regie-service-count" style={{color:count>0?"#9df3bd":undefined}}>{count===undefined?"…":count+" non lu"+(count>1?"s":"")}</strong>
-   <span aria-hidden="true">{open?"⌃":"⌄"}</span>
+   <span>BOÎTE DE MESSAGES {open?"⌃":"⌄"}</span>
   </button>:<button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} style={{width:"100%",background:"#50218e",border:"1px solid #d3a0ff",borderRadius:10,color:"#fff",fontWeight:800,padding:12}}>✉ {visitor?"BOÎTE DE MESSAGES":"RETOURS DES JOUEURS"} {count===undefined?"":count>0?" · "+count+" non lu"+(count>1?"s":""):" · Aucun non lu"} {open?"⌃":"⌄"}</button>}
   {open&&<div id={visitor?"regie-visitor-inbox":undefined} className={visitor?"regie-expand regie-kpi-detail regie-inbox-detail":undefined} style={{display:"grid",gap:10,marginTop:visitor?0:12}}>
    <p className="regie-muted">{visitor?"Messages envoyés depuis l’accueil, même sans inscription. Tu peux répondre par e-mail si une adresse a été laissée.":"Messages privés conservés après les remises à zéro."}</p>

@@ -22,8 +22,6 @@ export default function GroupDiagram(){
  return <section className="groups-explainer" aria-label="Un seul jeu, un, deux ou trois groupes, un résultat par groupe">
   <style>{`
    .groups-explainer{box-sizing:border-box;width:100%;margin:12px auto 0;padding:12px 8px;border:1.5px solid #e8c879;border-radius:17px;background:radial-gradient(ellipse at 50% 0%,#173b6b,#091b36 55%,#090f27);box-shadow:0 0 12px #e8c87940,inset 0 0 18px #8562c41a;color:#fff;text-align:center;isolation:isolate}
-   .groups-explainer .ge-brand{display:flex;align-items:center;justify-content:center;gap:7px;margin:0 auto 10px;color:#ffe098;font:italic 700 clamp(27px,7vw,39px)/1.1 Georgia,serif;text-shadow:0 0 9px #f6c76b55}
-   .groups-explainer .ge-brand span{color:#fff7e6}.groups-explainer .ge-brand svg{width:37px;height:29px;flex:none}
    .groups-explainer .ge-title{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin:0 0 17px;padding:8px 5px;border:1.5px solid #d49cf6;border-radius:12px;background:linear-gradient(145deg,#451b68,#24133e);box-shadow:0 0 10px #bd64e75c,inset 0 -2px 6px #eab96b26;color:#fff;font-size:clamp(15px,4.2vw,23px);font-weight:900;line-height:1.2}
    .groups-explainer .ge-title b{display:block;color:#2d200a;background:linear-gradient(150deg,#fff1bc,#e8b54d);border:1px solid #fff0be;border-radius:8px;padding:5px 8px;font-size:clamp(16px,4.6vw,25px);box-shadow:0 0 7px #f3c86b55;white-space:nowrap}
    .groups-explainer .ge-game{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;width:64%;max-width:260px;min-height:56px;margin:auto;padding:5px 8px 9px;border:1.5px solid #f4d284;border-radius:18px;background:linear-gradient(155deg,#204a7f,#10284c 70%);box-shadow:0 0 12px #69b8ff65,inset 0 0 9px #6dbbff30;color:#fff;font-size:clamp(17px,4.7vw,24px);font-weight:900;line-height:1.15}
@@ -40,7 +38,6 @@ export default function GroupDiagram(){
    .groups-explainer .ge-end svg{flex:none;width:18px;height:18px}
    @media(min-width:500px){.groups-explainer{padding:16px}.groups-explainer .ge-groups{gap:12px}.groups-explainer .ge-group{padding:12px 6px 9px}.groups-explainer .ge-branches{height:40px}.groups-explainer .ge-result{flex-direction:row;min-height:38px}}
   `}</style>
-  <div className="ge-brand"><Crown/><span>Miss<b style={{color:"#f8d37e"}}>2027</b></span></div>
   <div className="ge-title"><span>UN SEUL JEU =</span><b>1, 2 OU 3 GROUPES</b></div>
   <div className="ge-game"><Crown/><span className="ge-game-label"><Laurel/>Un seul jeu<Laurel right/></span></div>
   <svg className="ge-branches" viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true">

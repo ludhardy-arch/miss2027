@@ -2,7 +2,7 @@ import React,{useState,useRef,useEffect} from "react";
 import {createPortal} from "react-dom";
 const input={display:"block",width:"100%",boxSizing:"border-box",marginTop:5,padding:10,background:"#10213d",color:"#fff",border:"1px solid #718cbe",borderRadius:9,font:"inherit",fontSize:16};
 export default function VisitorContact({request,ready}){
- const [open,setOpen]=useState(false),[name,setName]=useState(""),[text,setText]=useState(""),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[thread,setThread]=useState({messages:[],unread:0,name:""});
+ const [open,setOpen]=useState(false),[text,setText]=useState(""),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[thread,setThread]=useState({messages:[],unread:0,name:""});
  const nonce=useRef(null),locked=useRef(false),dialogRef=useRef(null),triggerRef=useRef(null),requestRef=useRef(request),epoch=useRef(0);
  requestRef.current=request;
  const storageKey="miss2027-support-secret-v2";
@@ -37,7 +37,7 @@ export default function VisitorContact({request,ready}){
    let s=secret();
    if(!s){s=randomHex(32);localStorage.setItem(storageKey,s);if(secret()!==s)throw Error("storage");}
    if(!nonce.current)nonce.current=randomHex(16);
-   const data=await request("/visitor/conversation",{secret:s,action:"send",nonce:nonce.current,name:name.trim(),text:text.trim()});
+   const data=await request("/visitor/conversation",{secret:s,action:"send",nonce:nonce.current,name:"",text:text.trim()});
    if(data.sent!==true)throw Error("Envoi non confirmé.");
    setStatus("✓ Message envoyé.");setText("");nonce.current=null;
    const v=await request("/visitor/conversation",{secret:s,action:"view"}).catch(()=>null);
@@ -59,7 +59,6 @@ export default function VisitorContact({request,ready}){
    {thread.messages.length>0&&<div aria-label="Conversation avec l’assistance" style={{display:"grid",gap:8,maxHeight:"min(260px,35dvh)",overflowY:"auto",padding:5}}>
     {thread.messages.map(m=><div key={m.seq} style={{padding:10,borderRadius:10,background:m.side==="admin"?"#174b3c":"#294571",marginLeft:m.side==="visitor"?24:0,marginRight:m.side==="admin"?24:0,overflowWrap:"anywhere"}}><strong style={{fontSize:12,color:m.side==="admin"?"#9df3bd":"#dce8ff"}}>{m.side==="admin"?"Assistance":"Toi"}</strong><p style={{whiteSpace:"pre-wrap",margin:"5px 0",fontSize:14}}>{m.text}</p><small style={{color:"#bdcee9",fontSize:11}}>{formatDate(m.createdAt)}</small></div>)}
    </div>}
-   {!thread.messages.length&&<label>Prénom ou pseudo (facultatif)<input style={input} value={name} onChange={e=>setName(e.target.value)} maxLength={60} disabled={busy}/></label>}
    <label>Ton message<textarea style={{...input,minHeight:85,resize:"vertical"}} required maxLength={1000} value={text} onChange={e=>setText(e.target.value)} disabled={busy}/><small>{text.length}/1 000</small></label>
    <small style={{color:"#bed1ed"}}>Ne communique aucune donnée sensible. La conversation est réservée à ce navigateur et à l’administrateur.</small>
    <button type="submit" disabled={busy||!ready||!text.trim()} style={{background:"#176b48",border:"1px solid #81e3ad",color:"white",padding:12,borderRadius:10,fontWeight:800}}>{busy?"Envoi…":!ready?"Connexion…":"Envoyer mon message"}</button>

@@ -24,8 +24,8 @@ export default function WaitingGroups({groups=[],buttonStyle,onJoin,onCreate,onI
    .compact-group-panel .compact-group-name{margin:0!important;font:700 clamp(19px,5.5vw,25px)/1.3 Georgia,serif!important;letter-spacing:.08em;text-transform:uppercase;overflow-wrap:anywhere;color:#fff4dc!important}
    .tv-login-shell.tv-show-v3 .group-entry-panel .compact-group-panel button.compact-gear{position:static!important;justify-self:end;width:40px!important;min-width:40px!important;min-height:40px!important;height:40px!important;display:grid;place-items:center;padding:0!important;margin:0!important;border-radius:11px!important;border:1px solid #729bd1!important;background:#20477c!important;color:#fff4dc!important;box-shadow:none!important}
    .tv-login-shell.tv-show-v3 .group-entry-panel .compact-group-panel button.compact-gear svg{width:24px;height:24px;flex-shrink:0}
-   .compact-group-panel .compact-menu{display:grid;gap:7px;background:#171d48;border:1px solid #9c79d0;border-radius:11px;padding:8px;text-align:left}
-   .tv-login-shell.tv-show-v3 .group-entry-panel .compact-group-panel button.compact-menu-item{display:flex;align-items:center;gap:8px;justify-content:flex-start;background:#243967!important;color:#fff!important;border:1px solid #587fb7!important;box-shadow:none!important;border-radius:9px!important;min-height:44px!important;width:100%;margin:0!important;padding:9px 10px!important;font-size:14px!important;font-weight:650!important;text-align:left}
+   .compact-group-panel .compact-menu{display:grid;gap:7px;background:transparent;border:0;border-radius:11px;padding:0;text-align:left}
+   .tv-login-shell.tv-show-v3 .group-entry-panel .compact-group-panel button.compact-menu-item{display:flex;align-items:center;gap:8px;justify-content:flex-start;background:#243967!important;color:#fff!important;border:1px solid #587fb7!important;box-shadow:none!important;border-radius:11px!important;min-height:62px!important;width:100%;margin:0!important;padding:17px 18px!important;font-size:14px!important;font-weight:650!important;text-align:left}
    .compact-group-panel details{min-width:0}
    .compact-group-panel summary{list-style:none;cursor:pointer}
    .compact-group-panel summary::-webkit-details-marker{display:none}
@@ -91,7 +91,7 @@ export default function WaitingGroups({groups=[],buttonStyle,onJoin,onCreate,onI
   {access&&<div className="waiting-group-access">{access}</div>}
   {count>0&&<p className="compact-count">{count} groupe{count>1?"s":""} sur {LIMIT}</p>}
   {count>0&&count<LIMIT&&<details className="compact-more">
-   <summary><People/><span>Autres options de groupe</span><span className="compact-chevron" aria-hidden="true">›</span></summary>
+   <summary><People/><span>Autres options de groupes</span><span className="compact-chevron" aria-hidden="true">›</span></summary>
    <div className="compact-extra-actions">
     <button type="button" className="group-entry-blue waiting-group-action waiting-group-add waiting-group-join" style={buttonStyle} onClick={onJoin} disabled={pending||locked||!onJoin}>{count===1?"Intégrer un deuxième groupe":"Intégrer un troisième groupe"}</button>
     <button type="button" className="group-entry-blue waiting-group-action waiting-group-add waiting-group-create" style={buttonStyle} onClick={onCreate} disabled={pending||locked||!onCreate}>Créer un groupe supplémentaire</button>

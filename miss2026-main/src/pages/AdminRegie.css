@@ -108,3 +108,10 @@
 .tv-admin-page.tv-show-v3 :is(.regie-group-toggle,.regie-vote-group-toggle,.regie-kpi):focus-visible {
   outline:3px solid #fff;outline-offset:-4px;
 }
+
+/* Match the existing violet KPI tiles; expanded content spans both columns. */
+.regie-service-kpis .regie-traffic-tile{grid-column:1;grid-row:1}
+.regie-service-kpis .regie-inbox-tile{grid-column:2;grid-row:1}
+.regie-service-kpis .regie-kpi-detail{grid-column:1/-1}
+.regie-service-kpis .regie-service-label{font-size:clamp(11px,2.4vw,16px);font-weight:900;line-height:1.2;text-align:center;max-width:100%;overflow-wrap:normal}
+.regie-service-kpis .regie-service-count{font-size:clamp(17px,3.8vw,25px);text-align:center;line-height:1.15;font-variant-numeric:tabular-nums}

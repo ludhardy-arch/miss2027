@@ -535,12 +535,50 @@ export default function Login({ setUser }) {
         <div id="howto-rules" hidden={!showRules}>
         <GroupDiagram/>
       <section className="tv-howto tv-howto-v3" aria-label="Comment jouer" style={{ background: "linear-gradient(160deg, #231131, #18112d)", border: "1px solid #bc79be", color: "white", borderRadius: 22, padding: "18px 12px", marginBottom: 0, marginTop: 10, boxShadow: "0 10px 28px rgba(37,12,56,.23)" }}>
-        <div style={{textAlign:"center",padding:"13px 12px",marginBottom:14,borderRadius:14,background:"rgba(224,189,126,.10)",border:"1px solid #dfbe7b",color:"#ffe5ad",fontSize:15,lineHeight:1.5,fontWeight:700}}>Ce jeu de pronostics n’a aucune influence sur les votes officiels ni sur l’élection de Miss France à la télévision. C’est simplement un jeu convivial entre amis ou en famille !</div>
-        <div style={{textAlign:"left",padding:"12px",marginBottom:14,borderRadius:14,background:"rgba(148,92,205,.17)",border:"1px solid #bc79be",fontSize:15,lineHeight:1.5}}>
-          <div style={{fontWeight:800,color:"#f7acd7",marginBottom:8,textAlign:"center"}}>Deux façons de jouer :</div>
-          <div style={{marginBottom:8}}>🌍 <strong>En salle publique :</strong> joue seul en rejoignant d’autres participants que tu ne connais pas.</div>
-          <div>👥 <strong>En groupe privé :</strong> crée ton groupe et invite tes amis ou ta famille, ou rejoins leurs groupes. Tu peux créer ton propre groupe et jouer aussi dans ceux de tes amis, jusqu’à trois groupes au total.</div>
-          <div style={{marginTop:12,paddingTop:12,borderTop:"1px solid #a77dc1",color:"#ffe5ad",fontWeight:700}}>Un seul vote par tour, les mêmes points dans tous tes groupes et un classement différent dans chacun !</div>
+        <div className="rules-intro-2027">
+          <style>{`
+            .rules-intro-2027{color:#fff;text-align:center;display:grid;gap:14px;margin:0 0 18px;position:relative}
+            .rules-intro-2027 *{box-sizing:border-box}
+            .rules-intro-2027 .intro-independent{padding:10px 6px 13px;border-bottom:1px solid #e8bc7255;background:radial-gradient(ellipse at 50% 0%,#d9aa4820,transparent 75%)}
+            .rules-intro-2027 .intro-kicker{display:flex;align-items:center;justify-content:center;gap:8px;color:#ffe0a2;font:700 clamp(16px,4.7vw,21px)/1.2 Georgia,"Times New Roman",serif}
+            .rules-intro-2027 .intro-kicker::before,.rules-intro-2027 .intro-kicker::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#f5d38d)}
+            .rules-intro-2027 .intro-kicker::after{transform:rotate(180deg)}
+            .rules-intro-2027 .intro-independent p{color:#e6e5f4;font-size:clamp(12px,3.55vw,15px);line-height:1.45;margin:7px 0 0}
+            .rules-intro-2027 .intro-title{font:700 clamp(19px,5.2vw,25px)/1.25 Georgia,"Times New Roman",serif;color:#ffe0a2;margin:0;text-shadow:0 0 12px #ffbf5d44}
+            .rules-intro-2027 .intro-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+            .rules-intro-2027 .intro-option{position:relative;display:flex;align-items:center;flex-direction:column;gap:7px;min-width:0;padding:13px 7px 12px;border-radius:20px;border:1px solid var(--tone);background:radial-gradient(ellipse at 50% 0%,var(--halo),transparent 80%),linear-gradient(160deg,var(--fill),#111738);box-shadow:0 0 11px var(--halo),inset 0 0 13px var(--halo)}
+            .rules-intro-2027 .intro-option-icon{width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--tone);border-radius:50%;color:#fff;background:var(--halo);box-shadow:0 0 11px var(--halo)}
+            .rules-intro-2027 .intro-option-icon svg{width:25px;height:25px;display:block}
+            .rules-intro-2027 .intro-option strong{font-size:clamp(13px,3.8vw,17px);line-height:1.2;color:#fff}
+            .rules-intro-2027 .intro-option p{font-size:clamp(12px,3.45vw,15px);line-height:1.35;margin:0;color:#e9e9ff;font-weight:400}
+            .rules-intro-2027 .intro-groups{display:flex;align-items:center;justify-content:center;gap:9px;color:#ffe2a6;font-weight:700;font-size:clamp(13px,3.8vw,16px);line-height:1.35}
+            .rules-intro-2027 .intro-groups b{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:50%;border:1px solid #ffdc8a;background:radial-gradient(circle,#68502d,#252035);font:700 22px/1 Georgia,serif;box-shadow:0 0 9px #f4c76755}
+            .rules-intro-2027 .intro-recap{display:grid;gap:5px;text-align:center;border-top:1px solid #edc57c66;border-bottom:1px solid #edc57c66;padding:12px 3px;background:radial-gradient(ellipse at 50% 50%,#b58a3420,transparent 85%)}
+            .rules-intro-2027 .intro-recap strong{font-size:clamp(15px,4.3vw,19px);color:#ffe0a2;line-height:1.25}
+            .rules-intro-2027 .intro-recap span{font-size:clamp(12px,3.6vw,15px);color:#fff;line-height:1.4}
+          `}</style>
+          <div className="intro-independent">
+            <div className="intro-kicker">Un jeu indépendant</div>
+            <p>Pour s’amuser entre amis ou en famille, sans aucune influence sur les votes officiels ni sur l’élection de Miss France.</p>
+          </div>
+          <h2 className="intro-title">Deux façons de jouer</h2>
+          <div className="intro-options">
+            <div className="intro-option" style={{"--tone":"#6bbfff","--halo":"#2389ed45","--fill":"#123f77"}}>
+              <span className="intro-option-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 7h14M5 17h14"/></svg></span>
+              <strong>Salle publique</strong>
+              <p>Joue avec d’autres participants.</p>
+            </div>
+            <div className="intro-option" style={{"--tone":"#e38afc","--halo":"#c058f344","--fill":"#52217b"}}>
+              <span className="intro-option-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6M18 13a5 5 0 0 1 3 5v2"/></svg></span>
+              <strong>Groupe privé</strong>
+              <p>Crée ton groupe ou rejoins tes amis et ta famille.</p>
+            </div>
+          </div>
+          <div className="intro-groups"><b>3</b><span>Jusqu’à trois groupes au total</span></div>
+          <div className="intro-recap">
+            <strong>Un seul vote par tour !</strong>
+            <span>Les mêmes points dans tous tes groupes.<br/>Un classement différent dans chacun.</span>
+          </div>
         </div>
         <div className="rules-flow-2027">
           <style>{`
@@ -551,36 +589,38 @@ export default function Login({ setUser }) {
             .rules-flow-2027 .flow-notice-icon{display:grid;place-items:center;position:relative;font-size:clamp(24px,8vw,40px);padding:8px 10px 8px 4px;filter:drop-shadow(0 2px 3px #0007)}
             .rules-flow-2027 .flow-notice-icon::after{content:"";position:absolute;inset:0 0 0 auto;width:22px;background:linear-gradient(100deg,#a16b20,#fff2ac,#e9aa45);clip-path:polygon(0 0,24% 0,100% 50%,24% 100%,0 100%,76% 50%);filter:drop-shadow(0 0 4px #ffcf65)}
             .rules-flow-2027 .flow-copy{align-self:center;display:block;padding:11px 12px 11px 10px;font-size:clamp(13px,3.8vw,17px);font-weight:700;line-height:1.32;color:#fff;text-shadow:0 1px 3px #0007;overflow-wrap:break-word}
-            .rules-flow-2027 .flow-steps{position:relative;display:grid;gap:12px;padding:3px 1px 0;margin-top:0;--medal:clamp(57px,18vw,82px)}
+            .rules-flow-2027 .flow-steps{position:relative;display:grid;gap:9px;padding:3px 1px 0;margin-top:0;--medal:clamp(53px,16vw,76px)}
             .rules-flow-2027 .flow-steps::before{content:"";position:absolute;top:-16px;bottom:4px;left:calc(1px + var(--medal)/2 - 2px);width:4px;background:linear-gradient(90deg,#c58b32,#fff4c0,#f6ba48);box-shadow:0 0 8px #ffc754,0 0 14px #ffb13c;z-index:-1}
             .rules-flow-2027 .flow-step{position:relative;display:grid;grid-template-columns:var(--medal) minmax(0,1fr);align-items:center;min-height:var(--medal)}
             .rules-flow-2027 .flow-medal{position:relative;z-index:2;width:var(--medal);height:var(--medal);border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 34% 20%,var(--light),var(--dark) 76%);border:2px solid #ffdc83;box-shadow:0 0 0 1px #a76b27,inset 0 0 9px #fff1ae55,0 0 10px #ffc35a99;color:white;font:italic 700 clamp(25px,8.5vw,39px)/1 Georgia,"Times New Roman",serif;text-shadow:0 2px 3px #0008}
             .rules-flow-2027 .flow-medal::before,.rules-flow-2027 .flow-medal::after{content:"";position:absolute;left:50%;transform:translateX(-50%);width:6px;height:6px;border-radius:50%;background:#fff8c6;box-shadow:0 0 7px 3px #ffca5a}
             .rules-flow-2027 .flow-medal::before{top:-4px}.rules-flow-2027 .flow-medal::after{bottom:-4px}
-            .rules-flow-2027 .flow-laurels{position:absolute;width:118%;height:118%;left:-9%;top:-9%;pointer-events:none;filter:drop-shadow(0 1px 2px #4c2400)}
-            .rules-flow-2027 .flow-ribbon{position:relative;min-height:calc(var(--medal) - 7px);display:flex;align-items:center;margin-left:-13px;padding:9px 23px 9px 23px;background:linear-gradient(155deg,var(--edge),#ffdf95 48%,var(--edge) 84%);clip-path:polygon(0 0,100% 0,91% 100%,0 100%);border-radius:0 19px 25px 0;isolation:isolate;overflow:hidden}
+            .rules-flow-2027 .flow-laurels{position:absolute;width:110%;height:110%;left:-5%;top:-5%;pointer-events:none;filter:drop-shadow(0 1px 2px #4c2400)}
+            .rules-flow-2027 .flow-ribbon{position:relative;min-height:calc(var(--medal) - 7px);display:flex;align-items:center;margin-left:-13px;padding:9px 23px 9px 24px;background:linear-gradient(155deg,var(--edge),#ffdf95 48%,var(--edge) 84%);clip-path:polygon(0 0,100% 0,91% 100%,0 100%);border-radius:0 19px 25px 0;isolation:isolate;overflow:hidden}
             .rules-flow-2027 .flow-ribbon::before{content:"";position:absolute;inset:1.5px;z-index:-1;background:radial-gradient(ellipse at 45% 0%,var(--shine),transparent 60%),radial-gradient(ellipse at 100% 100%,var(--glow),transparent 45%),linear-gradient(155deg,var(--light),var(--dark) 62%,var(--light));clip-path:polygon(0 0,100% 0,91% 100%,0 100%);border-radius:0 17px 23px 0}
             .rules-flow-2027 .flow-ribbon .flow-copy{padding:0;font-size:clamp(13px,3.8vw,17px);line-height:1.28}
             .rules-flow-2027 .flow-arrow{height:30px;position:relative;display:flex;justify-content:center;align-items:flex-start;color:#ffdf91;filter:drop-shadow(0 0 5px #f9b743);margin:0 auto -6px;z-index:2}
             .rules-flow-2027 .flow-arrow svg{width:27px;height:30px}
-            .rules-flow-2027+.rules-final-show{margin-top:0;border:0;border-radius:0 0 17px 17px;box-shadow:none;padding-top:5px;background:radial-gradient(ellipse at 50% 90%,#70257a55,transparent 65%),linear-gradient(160deg,transparent,#35125288,transparent)}
+            .rules-flow-2027+.rules-final-show{margin-top:0;border:0;border-radius:20px;box-shadow:none;padding-top:5px;padding-bottom:15px;background:radial-gradient(ellipse at 50% 55%,#70257a55,transparent 72%)}
+            .rules-flow-2027+.rules-final-show::before,.rules-flow-2027+.rules-final-show::after{background:none;box-shadow:0 0 8px #ff9de577,0 0 20px #e24cc855;border-color:#ef9de088}
+            .rules-flow-2027+.rules-final-show .rules-final-copy{font:700 clamp(19px,5.6vw,27px)/1.25 Georgia,serif;color:#ffe4aa;letter-spacing:.025em}
             .rules-flow-2027+.rules-final-show .rules-final-crown{filter:drop-shadow(0 0 9px #ffc75e99)}
             @media(max-width:350px){.rules-flow-2027 .flow-ribbon{padding-right:17px;padding-left:19px}.rules-flow-2027 .flow-copy{font-size:12px;padding-right:8px}}
           `}</style>
           <div className="flow-notice" style={{"--edge":"#57fbb2","--light":"#087d50","--dark":"#073b32","--shine":"#51f59555","--glow":"#2dfc9c77"}}>
-            <span className="flow-notice-icon" aria-hidden="true">⏱️</span><span className="flow-copy">Attends l’ouverture du jeu après le décompte du chronomètre.</span>
+            <span className="flow-notice-icon" aria-hidden="true">⏱️</span><span className="flow-copy">Ouverture du jeu après le décompte du chronomètre.</span>
           </div>
           <div className="flow-notice" style={{"--edge":"#ed77ff","--light":"#8a27bc","--dark":"#371066","--shine":"#e36aff77","--glow":"#e43fff88"}}>
-            <span className="flow-notice-icon" aria-hidden="true">⏳</span><span className="flow-copy">Attends l’ouverture des votes à chaque tour pour valider tes choix : elle se fait en direct, en même temps qu’à la télévision.</span>
+            <span className="flow-notice-icon" aria-hidden="true">⏳</span><span className="flow-copy" aria-label="À chaque tour, valide tes choix à l’ouverture des votes, en même temps qu’à la télévision.">Votes ouverts en même temps qu’à la télé.</span>
           </div>
           <div className="flow-steps">
           {[
-            {n:"01",text:"Premier tour : sélectionner 12 Miss et votre coup de cœur.",light:"#a52b50",dark:"#570c2b",edge:"#ff729a",shine:"#f67a9a88",glow:"#ff256988"},
-            {n:"02",text:"Deuxième tour : sélectionner 5 Miss.",light:"#0767b3",dark:"#042c65",edge:"#59bdff",shine:"#56baff88",glow:"#00aaff99"},
-            {n:"03",text:"Troisième tour : classer les 5 finalistes.",light:"#07895c",dark:"#034934",edge:"#45f5a1",shine:"#60fcb688",glow:"#00ff8c88"}
+            {n:"01",text:"Sélectionne 12 Miss et ton coup de cœur.",light:"#a52b50",dark:"#570c2b",edge:"#ff729a",shine:"#f67a9a88",glow:"#ff256988"},
+            {n:"02",text:"Sélectionne 5 Miss.",light:"#0767b3",dark:"#042c65",edge:"#59bdff",shine:"#56baff88",glow:"#00aaff99"},
+            {n:"03",text:"Classe les 5 finalistes.",light:"#07895c",dark:"#034934",edge:"#45f5a1",shine:"#60fcb688",glow:"#00ff8c88"}
           ].map(item=>(
             <div className="flow-step" key={item.n} style={{"--light":item.light,"--dark":item.dark,"--edge":item.edge,"--shine":item.shine,"--glow":item.glow}}>
-              <span className="flow-medal" aria-hidden="true">{item.n}
+              <span className="flow-medal">{item.n}
                 <svg className="flow-laurels" viewBox="0 0 100 100" fill="#ffdb83" aria-hidden="true">
                   {[false,true].map(mirror=><g key={String(mirror)} transform={mirror?"translate(100 0) scale(-1 1)":undefined}>
                     <path d="M45 94Q14 91 8 47" fill="none" stroke="#f4c66b" strokeWidth="1.5"/>
@@ -610,7 +650,7 @@ export default function Login({ setUser }) {
           <img className="rules-final-crown" src="/images/couronne-prestige.svg" alt="" aria-hidden="true"/>
           <strong className="rules-final-title">LE SHOW FINAL</strong>
           <div className="rules-final-divider" aria-hidden="true">✦</div>
-          <p className="rules-final-copy">Découvre ton classement dans chaque groupe et au niveau national, juste après l’élection de Miss France !</p>
+          <p className="rules-final-copy">Les résultats</p>
         </div>
       </section>
         </div>

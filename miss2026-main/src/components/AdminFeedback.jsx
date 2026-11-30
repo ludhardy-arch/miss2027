@@ -33,7 +33,7 @@ export default function AdminFeedback({request,unread,visitor=false}){
    {!loading&&!error&&!messages.length&&<p>{visitor?"Aucun message pour le moment.":"Aucun retour pour le moment."}</p>}
    {messages.slice(0,limit).map(m=><article key={m.id} style={{padding:12,border:"1px solid "+(m.read?"#52688f":"#d8b3ff"),background:m.read?"#13213e":"#30204f",borderRadius:10,textAlign:"left",overflowWrap:"anywhere"}}>
     <div style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",gap:8}}><strong>{m.pseudo}{!m.read&&" · Nouveau"}</strong><small>{date(m.createdAt)}</small></div>
-    {visitor&&m.email&&<p style={{fontSize:13}}>E-mail : <a href={"mailto:"+m.email} style={{color:"#a7d6ff"}}>{m.email}</a></p>}
+    {visitor&&m.email&&<p style={{fontSize:13}}>E-mail : <a href={"mailto:"+encodeURIComponent(m.email)} style={{color:"#a7d6ff"}}>{m.email}</a></p>}
     <p style={{whiteSpace:"pre-wrap",margin:"12px 0",lineHeight:1.5}}>{m.text}</p>
     {!m.read?<button type="button" disabled={!!busy||loading} onClick={()=>void mark(m.id)}>{busy===m.id?"Enregistrement…":"Marquer comme lu"}</button>:<small style={{color:"#a4e2bd"}}>✓ Lu</small>}
     {visitor&&<button type="button" disabled={!!busy||loading} onClick={()=>void remove(m.id)} style={{marginLeft:8,background:"#71334b",color:"#fff"}}>Supprimer</button>}

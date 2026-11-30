@@ -88,7 +88,6 @@ export default function WaitingGroups({groups=[],buttonStyle,onJoin,onCreate,onI
     </details>
    </article>;
   })}
-  {access&&<div className="waiting-group-access">{access}</div>}
   {count>0&&<p className="compact-count">{count} groupe{count>1?"s":""} sur {LIMIT}</p>}
   {count>0&&count<LIMIT&&<details className="compact-more">
    <summary><People/><span>Autres options de groupes</span><span className="compact-chevron" aria-hidden="true">›</span></summary>
@@ -99,5 +98,6 @@ export default function WaitingGroups({groups=[],buttonStyle,onJoin,onCreate,onI
     {!locked&&(!onJoin||!onCreate)&&<p role="status" className="compact-note">Groupes supplémentaires : en préparation sur le site test.</p>}
    </div>
   </details>}
+  {access&&<div className="waiting-group-access">{access}</div>}
  </section>;
 }

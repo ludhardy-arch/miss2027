@@ -14,8 +14,11 @@ export default function VisitorContact({request,ready}){
   }catch(e){setStatus(e.code==="inbox_full"?"La boîte de messages est pleine. Réessaie plus tard.":e.code==="too_many_requests"?"Trop de tentatives. Réessaie dans quelques minutes.":"Envoi non confirmé. Tu peux réessayer sans perdre ton message.");}
   finally{locked.current=false;setBusy(false);}
  }
- return <section style={{maxWidth:540,margin:"22px auto 0",padding:"0 12px",textAlign:"center"}}>
-  <button type="button" aria-expanded={open} aria-controls="visitor-contact" onClick={()=>setOpen(v=>!v)} style={{width:"100%",padding:"14px 18px",border:"1px solid #e5c27e",borderRadius:13,background:"linear-gradient(120deg,#223d69,#314a7c)",color:"#ffe1a0",fontWeight:800,fontSize:15}}>✉ ENVOYER UN MESSAGE {open?"⌃":"⌄"}</button>
+ return <section style={{maxWidth:540,margin:"20px auto 0",padding:"0 12px",textAlign:"center"}}>
+  <button type="button" aria-expanded={open} aria-controls="visitor-contact" onClick={()=>setOpen(v=>!v)} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:10,width:"fit-content",maxWidth:"100%",boxSizing:"border-box",minHeight:42,padding:"9px 22px",border:"1.5px solid #f4cf77",borderRadius:999,background:"linear-gradient(110deg,#173b78,#2459a1)",color:"#fff",fontWeight:700,fontSize:14,lineHeight:1.25,boxShadow:"none",textTransform:"none",letterSpacing:"normal"}}>
+   <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{flexShrink:0}}><path d="M3 14v-3a9 9 0 0 1 18 0v3"/><rect x="2" y="12" width="5" height="7" rx="2"/><rect x="17" y="12" width="5" height="7" rx="2"/><path d="M19 19c0 3-3 3-6 3"/><path d="M11 22h2"/></svg>
+   <span>Contacter l’assistance</span>
+  </button>
   {open&&<form id="visitor-contact" onSubmit={send} style={{display:"grid",gap:12,textAlign:"left",background:"#172a4a",border:"1px solid #6785b3",borderRadius:13,padding:15,marginTop:8,color:"#e5efff"}}>
    <strong style={{color:"#ffe1a0"}}>Un avis, une question, une suggestion ?</strong>
    <small>Écris directement au créateur du jeu, même sans inscription. Ton message n’est pas public.</small>

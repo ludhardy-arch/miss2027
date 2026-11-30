@@ -1,4 +1,5 @@
 import http from "node:http";
+import {createTrafficArchive} from "./siteTraffic.mjs";
 import {randomBytes,randomUUID,createHash,scrypt,timingSafeEqual} from "node:crypto";
 import {promisify} from "node:util";
 import {initializeApp,cert} from "firebase-admin/app";
@@ -44,6 +45,8 @@ const auth=getAuth(app);
 // Separate domain-derived encryption key; no recoverable password in the DB in clear text.
 const cardKey=invitationKey(credentials.private_key);
 const registry=getDatabase(app).ref("events/miss2027/registration");
+const siteTraffic=createTrafficArchive(getDatabase(app).ref("siteTraffic/miss2027"));
+setInterval(()=>{if(registrationEnabled&&ready())void siteTraffic.flush();},60000).unref();
 const derive=promisify(scrypt);
 const digestInvite=token=>createHash("sha256").update(token).digest("hex");
 const validInvite=token=>typeof token==="string"&&/^[a-f0-9]{64}$/.test(token);
@@ -213,8 +216,16 @@ const server=http.createServer(async(req,res)=>{
     res.setHeader("Vary","Origin");
     res.setHeader("Access-Control-Allow-Methods","GET, POST, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers","Authorization, Content-Type");
-    if(req.method==="OPTIONS"){res.writeHead(204);return res.end();}
+    if(req.method==="OPTIONS"){if(url.pathname==="/traffic/pulse")res.setHeader("Access-Control-Max-Age","600");res.writeHead(204);return res.end();}
     if(!registrationEnabled||!ready())return reply(res,503,{error:"production_registration_disabled"});
+    // Public traffic signals are anonymous and never access registration or votes.
+    if(url.pathname==="/traffic/pulse"){
+      if(req.method!=="POST")return reply(res,405,{error:"method_not_allowed"});
+      if(limited("traffic:public",3500))return reply(res,429,{error:"too_many_requests"});
+      if(Number(req.headers["content-length"]||0)>128)return reply(res,413,{error:"payload_too_large"});
+      const b=await body(req),status=siteTraffic.accept(b.id,b.kind);
+      return reply(res,status,status===200?{ok:true}:{error:status===429?"too_many_requests":"invalid_fields"});
+    }
     const bearer=/^Bearer ([^\s]+)$/.exec(req.headers.authorization||"");
     if(!bearer)return reply(res,401,{error:"authentication_required"});
     let user;
@@ -222,6 +233,12 @@ const server=http.createServer(async(req,res)=>{
     const uid=user.uid;
     if(!/^[a-zA-Z0-9_-]{1,128}$/.test(uid)||["__proto__","constructor","prototype"].includes(uid))return reply(res,403,{error:"unsupported_identity"});
     const isRegie=uid===ADMIN_UID&&user.firebase?.sign_in_provider==="google.com";
+    if(url.pathname==="/admin/traffic"){
+      if(!isRegie)return reply(res,403,{error:"admin_required"});
+      if(req.method!=="GET")return reply(res,405,{error:"method_not_allowed"});
+      if(limited("traffic:admin:"+uid,30))return reply(res,429,{error:"too_many_requests"});
+      return reply(res,200,await siteTraffic.snapshot());
+    }
     const lane=trafficLane(url.pathname,req.method,isRegie);
     if(!traffic.allow(lane,uid))return reply(res,429,{error:lane==="chat"?"chat_busy":"too_many_requests"});
     await ensureScheduledOpening();

@@ -542,18 +542,58 @@ export default function Login({ setUser }) {
           <div>👥 <strong>En groupe privé :</strong> crée ton groupe et invite tes amis ou ta famille, ou rejoins leurs groupes. Tu peux créer ton propre groupe et jouer aussi dans ceux de tes amis, jusqu’à trois groupes au total.</div>
           <div style={{marginTop:12,paddingTop:12,borderTop:"1px solid #a77dc1",color:"#ffe5ad",fontWeight:700}}>Un seul vote par tour, les mêmes points dans tous tes groupes et un classement différent dans chacun !</div>
         </div>
-        <div style={{display:"flex",alignItems:"center",gap:11,textAlign:"left",padding:"13px 12px",marginBottom:12,background:"#146447",border:"1px solid #51d99e",borderRadius:14,color:"#d9ffeb",fontSize:15,fontWeight:700,lineHeight:1.5}}><span aria-hidden="true" style={{fontSize:24,flexShrink:0}}>⏱</span><span>Attends l’ouverture du jeu après le décompte du chronomètre.</span></div>
-        <div style={{display:"flex",alignItems:"center",textAlign:"left",gap:12,padding:12,marginBottom:10,background:"#65408B",border:"1px solid #B58BDF",borderRadius:14}}><span aria-hidden="true" style={{flexShrink:0,width:43,height:43,borderRadius:10,background:"rgba(255,255,255,.12)",color:"#F1DFFF",display:"grid",placeItems:"center",fontSize:23}}>⏳</span><span style={{fontSize:15,fontWeight:600,lineHeight:1.5}}>Attends l’ouverture des votes à chaque tour pour valider tes choix : elle se fait en direct, en même temps qu’à la télévision.</span></div>
-        {[
-          { n: "01", text: "Premier tour : sélectionner 12 Miss et votre coup de cœur.", background: "#83283F", border: "#E66C8B", accent: "#FFD8E0" },
-          { n: "02", text: "Deuxième tour : sélectionner 5 Miss.", background: "#205C99", border: "#64A9EA", accent: "#DAEEFF" },
-          { n: "03", text: "Troisième tour : classer les 5 finalistes.", background: "#14755E", border: "#51C8A4", accent: "#DCFFF0" }
-        ].map(item => (
-          <div key={item.n} style={{ display: "flex", alignItems: "center", textAlign: "left", gap: 12, padding: 12, marginBottom: 10, background: item.background, border: `1px solid ${item.border}`, borderRadius: 14 }}>
-            <span style={{ flexShrink: 0, width: 43, height: 43, borderRadius: 10, background: "rgba(255,255,255,.12)", color: item.accent, display: "grid", placeItems: "center", fontSize: 18, fontWeight: 800 }}>{item.n}</span>
-            <span style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.5 }}>{item.text}</span>
+        <div className="rules-flow-2027">
+          <style>{`
+            .rules-flow-2027{--gold:#ffdf91;position:relative;text-align:left;isolation:isolate;margin:16px 0 0;padding:0 2px;color:#fff}
+            .rules-flow-2027 *{box-sizing:border-box}
+            .rules-flow-2027 .flow-notice{display:grid;grid-template-columns:clamp(54px,18%,78px) minmax(0,1fr);align-items:stretch;position:relative;min-height:64px;margin:0 0 13px;border:1.5px solid var(--edge);border-radius:29px;background:radial-gradient(ellipse at 12% 0%,var(--shine),transparent 55%),linear-gradient(160deg,var(--light),var(--dark) 64%,var(--light));box-shadow:0 0 10px var(--glow),inset 0 0 12px var(--glow);overflow:hidden}
+            .rules-flow-2027 .flow-notice::after,.rules-flow-2027 .flow-ribbon::after{content:"";position:absolute;pointer-events:none;bottom:0;left:25%;right:15%;height:2px;background:linear-gradient(90deg,transparent,#fff0b0,transparent);filter:drop-shadow(0 0 5px #ffe09a)}
+            .rules-flow-2027 .flow-notice-icon{display:grid;place-items:center;position:relative;font-size:clamp(24px,8vw,40px);padding:8px 10px 8px 4px;filter:drop-shadow(0 2px 3px #0007)}
+            .rules-flow-2027 .flow-notice-icon::after{content:"";position:absolute;inset:0 0 0 auto;width:22px;background:linear-gradient(100deg,#a16b20,#fff2ac,#e9aa45);clip-path:polygon(0 0,24% 0,100% 50%,24% 100%,0 100%,76% 50%);filter:drop-shadow(0 0 4px #ffcf65)}
+            .rules-flow-2027 .flow-copy{align-self:center;display:block;padding:11px 12px 11px 10px;font-size:clamp(13px,3.8vw,17px);font-weight:700;line-height:1.32;color:#fff;text-shadow:0 1px 3px #0007;overflow-wrap:break-word}
+            .rules-flow-2027 .flow-steps{position:relative;display:grid;gap:12px;padding:3px 1px 0;margin-top:0;--medal:clamp(57px,18vw,82px)}
+            .rules-flow-2027 .flow-steps::before{content:"";position:absolute;top:-16px;bottom:4px;left:calc(1px + var(--medal)/2 - 2px);width:4px;background:linear-gradient(90deg,#c58b32,#fff4c0,#f6ba48);box-shadow:0 0 8px #ffc754,0 0 14px #ffb13c;z-index:-1}
+            .rules-flow-2027 .flow-step{position:relative;display:grid;grid-template-columns:var(--medal) minmax(0,1fr);align-items:center;min-height:var(--medal)}
+            .rules-flow-2027 .flow-medal{position:relative;z-index:2;width:var(--medal);height:var(--medal);border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 34% 20%,var(--light),var(--dark) 76%);border:2px solid #ffdc83;box-shadow:0 0 0 1px #a76b27,inset 0 0 9px #fff1ae55,0 0 10px #ffc35a99;color:white;font:italic 700 clamp(25px,8.5vw,39px)/1 Georgia,"Times New Roman",serif;text-shadow:0 2px 3px #0008}
+            .rules-flow-2027 .flow-medal::before,.rules-flow-2027 .flow-medal::after{content:"";position:absolute;left:50%;transform:translateX(-50%);width:6px;height:6px;border-radius:50%;background:#fff8c6;box-shadow:0 0 7px 3px #ffca5a}
+            .rules-flow-2027 .flow-medal::before{top:-4px}.rules-flow-2027 .flow-medal::after{bottom:-4px}
+            .rules-flow-2027 .flow-laurels{position:absolute;width:118%;height:118%;left:-9%;top:-9%;pointer-events:none;filter:drop-shadow(0 1px 2px #4c2400)}
+            .rules-flow-2027 .flow-ribbon{position:relative;min-height:calc(var(--medal) - 7px);display:flex;align-items:center;margin-left:-13px;padding:9px 23px 9px 23px;background:linear-gradient(155deg,var(--edge),#ffdf95 48%,var(--edge) 84%);clip-path:polygon(0 0,100% 0,91% 100%,0 100%);border-radius:0 19px 25px 0;isolation:isolate;overflow:hidden}
+            .rules-flow-2027 .flow-ribbon::before{content:"";position:absolute;inset:1.5px;z-index:-1;background:radial-gradient(ellipse at 45% 0%,var(--shine),transparent 60%),radial-gradient(ellipse at 100% 100%,var(--glow),transparent 45%),linear-gradient(155deg,var(--light),var(--dark) 62%,var(--light));clip-path:polygon(0 0,100% 0,91% 100%,0 100%);border-radius:0 17px 23px 0}
+            .rules-flow-2027 .flow-ribbon .flow-copy{padding:0;font-size:clamp(13px,3.8vw,17px);line-height:1.28}
+            .rules-flow-2027 .flow-arrow{height:30px;position:relative;display:flex;justify-content:center;align-items:flex-start;color:#ffdf91;filter:drop-shadow(0 0 5px #f9b743);margin:0 auto -6px;z-index:2}
+            .rules-flow-2027 .flow-arrow svg{width:27px;height:30px}
+            .rules-flow-2027+.rules-final-show{margin-top:0;border:0;border-radius:0 0 17px 17px;box-shadow:none;padding-top:5px;background:radial-gradient(ellipse at 50% 90%,#70257a55,transparent 65%),linear-gradient(160deg,transparent,#35125288,transparent)}
+            .rules-flow-2027+.rules-final-show .rules-final-crown{filter:drop-shadow(0 0 9px #ffc75e99)}
+            @media(max-width:350px){.rules-flow-2027 .flow-ribbon{padding-right:17px;padding-left:19px}.rules-flow-2027 .flow-copy{font-size:12px;padding-right:8px}}
+          `}</style>
+          <div className="flow-notice" style={{"--edge":"#57fbb2","--light":"#087d50","--dark":"#073b32","--shine":"#51f59555","--glow":"#2dfc9c77"}}>
+            <span className="flow-notice-icon" aria-hidden="true">⏱️</span><span className="flow-copy">Attends l’ouverture du jeu après le décompte du chronomètre.</span>
           </div>
-        ))}
+          <div className="flow-notice" style={{"--edge":"#ed77ff","--light":"#8a27bc","--dark":"#371066","--shine":"#e36aff77","--glow":"#e43fff88"}}>
+            <span className="flow-notice-icon" aria-hidden="true">⏳</span><span className="flow-copy">Attends l’ouverture des votes à chaque tour pour valider tes choix : elle se fait en direct, en même temps qu’à la télévision.</span>
+          </div>
+          <div className="flow-steps">
+          {[
+            {n:"01",text:"Premier tour : sélectionner 12 Miss et votre coup de cœur.",light:"#a52b50",dark:"#570c2b",edge:"#ff729a",shine:"#f67a9a88",glow:"#ff256988"},
+            {n:"02",text:"Deuxième tour : sélectionner 5 Miss.",light:"#0767b3",dark:"#042c65",edge:"#59bdff",shine:"#56baff88",glow:"#00aaff99"},
+            {n:"03",text:"Troisième tour : classer les 5 finalistes.",light:"#07895c",dark:"#034934",edge:"#45f5a1",shine:"#60fcb688",glow:"#00ff8c88"}
+          ].map(item=>(
+            <div className="flow-step" key={item.n} style={{"--light":item.light,"--dark":item.dark,"--edge":item.edge,"--shine":item.shine,"--glow":item.glow}}>
+              <span className="flow-medal" aria-hidden="true">{item.n}
+                <svg className="flow-laurels" viewBox="0 0 100 100" fill="#ffdb83" aria-hidden="true">
+                  {[false,true].map(mirror=><g key={String(mirror)} transform={mirror?"translate(100 0) scale(-1 1)":undefined}>
+                    <path d="M45 94Q14 91 8 47" fill="none" stroke="#f4c66b" strokeWidth="1.5"/>
+                    {[ [9,48,-31],[11,59,-42],[15,69,-55],[21,78,-67],[29,85,-78],[38,90,-88] ].map(([x,y,a],i)=><g key={i} transform={"translate("+x+" "+y+") rotate("+a+")"}><path d="M0 0Q-8 -7 0 -18Q5 -8 0 0Z"/><path d="M0 0Q8 -6 5 -15Q-1 -8 0 0Z" fill="#e9b34e" transform="rotate(58)"/></g>)}
+                  </g>)}
+                </svg>
+              </span>
+              <div className="flow-ribbon"><span className="flow-copy">{item.text}</span></div>
+            </div>
+          ))}
+          </div>
+          <div className="flow-arrow" aria-hidden="true"><svg viewBox="0 0 28 32"><path d="M11 0H17V19L26 14L14 31L2 14L11 19Z" fill="currentColor"/></svg></div>
+        </div>
         <div className="rules-final-show">
           <style>{`
             .rules-final-show{position:relative;isolation:isolate;overflow:hidden;text-align:center;margin:20px 0 14px;padding:16px 12px 22px;border-radius:17px;border:1.5px solid #e8be78;color:#fff0d9;background:radial-gradient(ellipse at 75% 100%,#641f65 0%,transparent 57%),radial-gradient(ellipse at 8% 0%,#52216d 0%,transparent 43%),linear-gradient(145deg,#160d37,#24154c 55%,#19102c);box-shadow:inset 0 0 22px #ad57ce24,0 0 12px #e9b96920}

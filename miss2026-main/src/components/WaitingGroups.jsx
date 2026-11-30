@@ -1,7 +1,7 @@
 import React, {useState} from "react";
 
 const LIMIT=3;
-function Gear(){return <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg>}
+function Gear(){return <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10.3 2h3.4l.5 2.5a7.9 7.9 0 0 1 1.8.8l2.2-1.4 2.4 2.4-1.4 2.2a7.9 7.9 0 0 1 .8 1.8l2.5.5v3.4l-2.5.5a7.9 7.9 0 0 1-.8 1.8l1.4 2.2-2.4 2.4-2.2-1.4a7.9 7.9 0 0 1-1.8.8l-.5 2.5h-3.4l-.5-2.5a7.9 7.9 0 0 1-1.8-.8l-2.2 1.4-2.4-2.4 1.4-2.2a7.9 7.9 0 0 1-.8-1.8l-2.5-.5v-3.4l2.5-.5a7.9 7.9 0 0 1 .8-1.8L3.4 6.3l2.4-2.4L8 5.3a7.9 7.9 0 0 1 1.8-.8L10.3 2Z" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="3.5" fill="#20477c" stroke="none"/></svg>}
 function People(){return <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M17 4a3 3 0 0 1 0 6m4 10v-2a6 6 0 0 0-4-5.7"/></svg>}
 export default function WaitingGroups({groups=[],buttonStyle,onJoin,onCreate,onManage,onRename,access,pending=false,locked=false}){
  const count=groups.length;
@@ -11,17 +11,20 @@ export default function WaitingGroups({groups=[],buttonStyle,onJoin,onCreate,onM
   <style>{`
    .group-entry-lobby .compact-group-panel{position:relative;gap:15px!important;padding:17px 15px 20px!important}
    .group-entry-lobby .compact-group-panel .compact-welcome{font-family:Georgia,serif;font-size:clamp(20px,5.4vw,27px)!important;letter-spacing:.045em;line-height:1.3;margin:4px 0 5px!important;padding:0 40px;color:#ffe5ad}
-   .compact-group-panel .compact-group{position:relative;display:grid;gap:10px;min-width:0}
-   .compact-group-panel .compact-group+.compact-group{border-top:1px solid #e6c27a55;padding-top:15px}
-   .compact-group-panel .compact-group-name{margin:0 37px!important;font:700 clamp(19px,5.5vw,25px)/1.3 Georgia,serif!important;letter-spacing:.08em;text-transform:uppercase;overflow-wrap:anywhere;color:#fff4dc!important}
-   .tv-login-shell.tv-show-v3 .group-entry-panel .compact-group-panel button.compact-gear{position:absolute;right:0;top:0;width:38px!important;min-width:38px!important;min-height:38px!important;height:38px!important;display:grid;place-items:center;padding:0!important;margin:0!important;border-radius:10px!important;border:1px solid #e6c27a!important;background:#20477c!important;color:white!important;box-shadow:none!important}
+   .compact-group-panel .compact-group{position:relative;display:grid;gap:10px;min-width:0;box-sizing:border-box;border:1px solid #649ad5;border-radius:15px;padding:12px;background:linear-gradient(145deg,#172e5c88,#101c4788)}
+   .compact-group-panel .compact-group+.compact-group{margin-top:0}
+   .compact-group-panel .compact-group-header{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;gap:6px;align-items:center;min-height:44px;padding:0 0 5px;border-bottom:1px solid #649ad54d}
+   .compact-group-panel .compact-group-header::before{content:"";grid-column:1;grid-row:1}
+   .compact-group-panel .compact-group-name{grid-column:2;grid-row:1;margin:0!important;font:700 clamp(19px,5.5vw,25px)/1.3 Georgia,serif!important;letter-spacing:.08em;text-transform:uppercase;overflow-wrap:anywhere;color:#fff4dc!important}
+   .tv-login-shell.tv-show-v3 .group-entry-panel .compact-group-panel button.compact-gear{position:static!important;grid-column:3;grid-row:1;justify-self:end;width:40px!important;min-width:40px!important;min-height:40px!important;height:40px!important;display:grid;place-items:center;padding:0!important;margin:0!important;border-radius:11px!important;border:1px solid #729bd1!important;background:#20477c!important;color:#fff4dc!important;box-shadow:none!important}
+   .tv-login-shell.tv-show-v3 .group-entry-panel .compact-group-panel button.compact-gear svg{width:24px;height:24px;flex-shrink:0}
    .compact-group-panel .compact-menu{display:grid;gap:7px;background:#171d48;border:1px solid #9c79d0;border-radius:11px;padding:8px;text-align:left}
    .tv-login-shell.tv-show-v3 .group-entry-panel .compact-group-panel button.compact-menu-item{display:flex;align-items:center;gap:8px;justify-content:flex-start;background:#243967!important;color:#fff!important;border:1px solid #587fb7!important;box-shadow:none!important;border-radius:9px!important;min-height:44px!important;width:100%;margin:0!important;padding:9px 10px!important;font-size:14px!important;font-weight:650!important;text-align:left}
    .compact-group-panel details{min-width:0}
    .compact-group-panel summary{list-style:none;cursor:pointer}
    .compact-group-panel summary::-webkit-details-marker{display:none}
    .compact-group-panel summary:focus-visible,.compact-group-panel button:focus-visible{outline:2px solid #ffe3a2;outline-offset:3px}
-   .compact-group-panel .compact-roster{border:1px solid #64a9ea;border-radius:13px;background:rgba(38,70,126,.19);text-align:left;overflow:hidden}
+   .compact-group-panel .compact-roster{border:0;border-radius:10px;background:rgba(38,70,126,.16);text-align:left;overflow:hidden}
    .compact-group-panel .compact-roster summary{padding:12px;display:grid;gap:9px}
    .compact-group-panel .compact-roster-title{display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:700;color:#fff;gap:6px}
    .compact-group-panel .compact-chevron{font-size:21px;line-height:1;color:#d4e4ff;transition:transform .15s}
@@ -32,10 +35,14 @@ export default function WaitingGroups({groups=[],buttonStyle,onJoin,onCreate,onM
    .compact-group-panel .compact-members{display:grid;gap:0;border-top:1px solid #5276ae66;padding:6px 12px}
    .compact-group-panel .compact-members .waiting-group-member{padding:8px 0;line-height:1.35;font-size:15px}
    .compact-group-panel .compact-rejoin{font-size:12px;color:#ffe1a0;text-align:center;margin:0}
-   .compact-group-panel .waiting-group-access{margin:0!important}
+   .compact-group-panel .waiting-group-access{margin:0!important;min-width:0;width:100%;box-sizing:border-box}
+   .tv-login-shell.tv-show-v3 .group-entry-panel .compact-group-panel .waiting-group-access button{width:100%!important;max-width:100%!important;box-sizing:border-box!important;margin:0!important}
    .compact-group-panel .compact-count{display:flex;align-items:center;gap:10px;justify-content:center;color:#d5dff2;font-size:13px;margin:0}
    .compact-group-panel .compact-count:before,.compact-group-panel .compact-count:after{content:"";height:1px;flex:1;background:#91a5d34d}
-   .compact-group-panel .compact-more>summary{display:flex;align-items:center;justify-content:center;gap:7px;color:#dce1f6;font-size:14px;padding:5px 0;text-decoration:underline;text-underline-offset:3px}
+   .compact-group-panel .compact-more>summary{display:flex;align-items:center;justify-content:center;gap:9px;color:#fff;font-size:15px;font-weight:650;line-height:1.35;padding:12px 10px;min-height:46px;box-sizing:border-box;border:1px solid #aa81d5;border-radius:12px;background:linear-gradient(115deg,#3b2865,#493175);text-decoration:none;box-shadow:none}
+   .compact-group-panel .compact-more>summary>svg{flex-shrink:0;color:#e5ccff}
+   .compact-group-panel .compact-more>summary .compact-chevron{margin-left:auto}
+   .compact-group-panel .compact-more>summary>span:not(.compact-chevron){flex:1;text-align:center}
    .compact-group-panel .compact-extra-actions{display:grid;gap:8px;margin-top:8px}
    .compact-group-panel .compact-extra-actions button{min-height:45px!important}
    .compact-group-panel .compact-note{font-size:13px;color:#e1c98f;margin:6px 0 0;line-height:1.4}
@@ -49,8 +56,8 @@ export default function WaitingGroups({groups=[],buttonStyle,onJoin,onCreate,onM
    const canRename=!locked&&!!onRename;
    const open=settings===group.id;
    return <article className="compact-group" key={group.id}>
-    <h3 className="compact-group-name">{group.name}</h3>
-    {(canManage||canRename)&&<button type="button" className="compact-gear" aria-label={"Options du groupe "+group.name} aria-expanded={open} onClick={()=>setSettings(open?null:group.id)} disabled={pending}><Gear/></button>}
+    <div className="compact-group-header"><h3 className="compact-group-name">{group.name}</h3>
+    {(canManage||canRename)&&<button type="button" className="compact-gear" aria-label={"Options du groupe "+group.name} aria-expanded={open} onClick={()=>setSettings(open?null:group.id)} disabled={pending}><Gear/></button>}</div>
     {open&&(canManage||canRename)&&<div className="compact-menu">
      {canRename&&<button type="button" className="compact-menu-item" disabled={pending} onClick={()=>{setSettings(null);onRename();}}>✎ Modifier mon pseudo</button>}
      {canManage&&<button type="button" className="compact-menu-item" disabled={pending} onClick={()=>{setSettings(null);onManage(group.id);}}><Gear/><span>Gérer le groupe {group.name}{requests>0&&<span style={{display:"block",color:"#ffe1a0"}}>{requests} demande(s) de réintégration</span>}</span></button>}

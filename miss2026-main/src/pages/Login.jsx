@@ -526,7 +526,7 @@ export default function Login({ setUser }) {
   }
 
   return (
-    <div className="tv-login-shell tv-show-v3 quiet-lobby-preview"><div className="tv-entry-stage" aria-hidden="true"><img className="tv-stage-crown" src="/images/couronne-prestige.svg" alt="" aria-hidden="true" style={{ width: "clamp(130px, 32vw, 195px)", height: "auto", objectFit: "contain", filter: "drop-shadow(0 0 8px rgba(238,190,107,.35))" }} /></div>
+    <div className="tv-login-shell tv-show-v3"><div className="tv-entry-stage" aria-hidden="true"><img className="tv-stage-crown" src="/images/couronne-prestige.svg" alt="" aria-hidden="true" style={{ width: "clamp(130px, 32vw, 195px)", height: "auto", objectFit: "contain", filter: "drop-shadow(0 0 8px rgba(238,190,107,.35))" }} /></div>
       {backLabel&&<BackNav label={backLabel} onBack={goBack} disabled={pending||showInvitation}/>}
       {screen!=="invite"&&<><header className="tv-hero" style={{ position: "relative", overflow: "hidden", padding: "34px 15px 30px", margin: "-12px -15px 24px", borderRadius: 22, background: "radial-gradient(ellipse at 50% -20%, rgba(248,205,132,.28), transparent 65%), linear-gradient(145deg,#18121b 0%,#0b0c14 100%)", border: "1px solid rgba(232,192,123,.45)", boxShadow: "0 14px 36px rgba(0,0,0,.24)", color: "#fff7e8" }}>
         <img src="/images/couronne-prestige.svg" alt="" aria-hidden="true" style={{ display: "block", width: 108, height: 73, objectFit: "contain", margin: "0 auto 12px", filter: "drop-shadow(0 0 5px rgba(240,198,119,.28))" }} />
@@ -658,7 +658,7 @@ export default function Login({ setUser }) {
       </div>
       </>}
       {screen==="join"&&!additionalFlow&&<div style={{width:"min(100%,600px)",margin:"0 auto 16px"}}>
-        <button className="quiet-account" type="button" disabled={pending} onClick={()=>{setError("");setEntryMode("recover-account");}} style={{...entryButton,display:"block",minHeight:74,fontSize:18,margin:0,border:"2px solid #80caff",boxShadow:"0 0 7px rgba(82,173,255,.85),0 0 19px rgba(39,131,255,.6),0 0 30px rgba(39,131,255,.23)"}}>Se connecter à son compte</button>
+        <button type="button" disabled={pending} onClick={()=>{setError("");setEntryMode("recover-account");}} style={{...entryButton,display:"block",minHeight:74,fontSize:18,margin:0,border:"2px solid #80caff",boxShadow:"0 0 7px rgba(82,173,255,.85),0 0 19px rgba(39,131,255,.6),0 0 30px rgba(39,131,255,.23)"}}>Se connecter à son compte</button>
       </div>}
       <div className={"tv-entry tv-entry-v3 group-entry-panel"+(screen==="joined-group"&&joinedGroup?" group-entry-lobby":"")} style={{display:"grid",gap:12}}>
         <style>{`
@@ -881,65 +881,7 @@ export default function Login({ setUser }) {
         <TrafficNotice/>
       </footer>}
 
-      <style>{`
-        /* Test-only visual treatment. Scoped to Login, never the game or admin. */
-        body:has(.quiet-lobby-preview){background:#111827;color:#f5f3ee}
-        .quiet-lobby-preview.tv-login-shell.tv-show-v3{max-width:640px;padding:20px 16px 70px;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-        .quiet-lobby-preview .tv-entry-stage{display:none!important}
-        .quiet-lobby-preview.tv-login-shell.tv-show-v3 .tv-hero{margin:0 auto 20px!important;padding:20px 12px 24px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
-        .quiet-lobby-preview.tv-login-shell .tv-hero::before,.quiet-lobby-preview.tv-login-shell .tv-hero::after{display:none!important}
-        .quiet-lobby-preview .tv-hero img{width:74px!important;height:52px!important;margin:0 auto 8px!important;filter:none!important;animation:none!important}
-        .quiet-lobby-preview.tv-login-shell .tv-hero h1{color:#f1ddba!important;background:none!important;font-size:clamp(29px,8.5vw,47px)!important;letter-spacing:.045em!important;text-shadow:none!important;margin:0!important;line-height:1.04!important}
-        .quiet-lobby-preview.tv-login-shell .tv-hero h1 span{display:inline!important;font-size:1em!important;letter-spacing:inherit!important}
-        .quiet-lobby-preview .tv-hero h1+div{margin:15px auto!important;background:#b99a65!important;width:42px!important;opacity:.65}
-        .quiet-lobby-preview .tv-hero p{font:400 clamp(16px,4.6vw,22px)/1.45 system-ui,sans-serif!important;color:#cbd1de!important}
-        .quiet-lobby-preview .tv-hero p span{color:#e5c998!important}
-        .quiet-lobby-preview.tv-login-shell .miss-rules-invite{min-height:54px!important;padding:12px 40px!important;border:1px solid #6c6288!important;border-radius:12px!important;background:#302942!important;box-shadow:none!important;font-weight:650!important}
-        .quiet-lobby-preview .miss-rules-invite span span{font-size:17px!important;font-weight:650!important}
-        .quiet-lobby-preview .miss-rules-invite::after{display:none!important;animation:none!important}
-        .quiet-lobby-preview .miss-rules-arrow{animation:none!important}
-        .quiet-lobby-preview.tv-login-shell.tv-show-v3 .tv-howto-v3{background:#192233!important;border:1px solid #354157!important;box-shadow:none!important;border-radius:15px!important;padding:15px 12px!important}
-        .quiet-lobby-preview .rules-intro-2027 .intro-option{background:#222e45!important;box-shadow:none!important;border:1px solid #42506a!important}
-        .quiet-lobby-preview .rules-intro-2027 .intro-option-icon{background:#2c3952!important;box-shadow:none!important;border-color:#53617b!important}
-        .quiet-lobby-preview .rules-intro-2027 .intro-title{ text-shadow:none!important }
-        .quiet-lobby-preview .rules-intro-2027 .intro-independent,.quiet-lobby-preview .rules-intro-2027 .intro-recap{background:none!important}
-        .quiet-lobby-preview .rules-flow-2027 .flow-notice{box-shadow:none!important;border:1px solid #526276!important;background:var(--dark)!important;border-radius:13px!important}
-        .quiet-lobby-preview .rules-flow-2027 .flow-notice::after,.quiet-lobby-preview .rules-flow-2027 .flow-ribbon::after{display:none!important}
-        .quiet-lobby-preview .rules-flow-2027 .flow-medal{box-shadow:none!important}
-        .quiet-lobby-preview .rules-flow-2027 .flow-medal::before,.quiet-lobby-preview .rules-flow-2027 .flow-medal::after,.quiet-lobby-preview .rules-flow-2027 .flow-steps::before{box-shadow:none!important}
-        .quiet-lobby-preview .rules-flow-2027 .flow-ribbon{background:var(--edge)!important}
-        .quiet-lobby-preview .rules-flow-2027 .flow-ribbon::before{background:var(--dark)!important}
-        .quiet-lobby-preview .rules-flow-2027 .flow-arrow,.quiet-lobby-preview .rules-final-crown{filter:none!important}
-        .quiet-lobby-preview .rules-final-show::before,.quiet-lobby-preview .rules-final-show::after{display:none!important}
-        .quiet-lobby-preview .rules-final-show{background:transparent!important;border:0!important;box-shadow:none!important}
-        .quiet-lobby-preview .rules-final-title,.quiet-lobby-preview .rules-final-divider{text-shadow:none!important}
-        .quiet-lobby-preview.tv-login-shell.tv-show-v3 .tv-entry-v3{box-sizing:border-box;width:100%;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;gap:11px!important}
-        .quiet-lobby-preview .tv-entry-v3::before,.quiet-lobby-preview .tv-entry-v3::after{display:none!important}
-        .quiet-lobby-preview.tv-login-shell button.quiet-account{min-height:52px!important;background:#202b40!important;border:1px solid #46536c!important;border-radius:12px!important;color:#f3f5fa!important;box-shadow:none!important;font-size:15px!important;font-weight:650!important}
-        .quiet-lobby-preview.tv-login-shell .group-entry-panel button{box-shadow:none!important;border-radius:12px!important;text-shadow:none!important;transition:background .15s,opacity .15s,transform .15s!important}
-        .quiet-lobby-preview.tv-login-shell .group-entry-panel button.group-entry-blue,.quiet-lobby-preview.tv-login-shell.tv-show-v3 .group-entry-panel button.waiting-group-action{background:#202c43!important;color:#f3f5fa!important;border:1px solid #43536e!important;box-shadow:none!important;font-weight:650!important}
-        .quiet-lobby-preview.tv-login-shell .group-entry-panel button.group-entry-gold{background:#d9bd87!important;color:#252016!important;border:1px solid #dfc798!important;box-shadow:none!important;font-weight:700!important}
-        .quiet-lobby-preview.tv-login-shell .group-entry-panel button.group-entry-green{background:#255d50!important;color:#fff!important;border:1px solid #478d79!important;box-shadow:none!important;font-weight:650!important}
-        .quiet-lobby-preview.tv-login-shell .group-entry-panel button.group-entry-countdown:disabled{background:#1b2c33!important;border:1px solid #426d65!important}
-        .quiet-lobby-preview .group-entry-clock{color:#efc78e!important;text-shadow:none!important}
-        .quiet-lobby-preview .group-entry-clock-number{font-weight:700!important}
-        .quiet-lobby-preview.tv-login-shell .group-entry-panel button.group-entry-invite{background:#483653!important;border:1px solid #786487!important;box-shadow:none!important}
-        .quiet-lobby-preview.tv-login-shell .group-entry-panel button.group-entry-participants{background:#202c43!important;border:0!important;box-shadow:none!important;color:#efdfc3!important}
-        .quiet-lobby-preview.tv-login-shell .group-entry-panel button.group-entry-danger,.quiet-lobby-preview.tv-login-shell .group-entry-panel button.group-entry-remove{background:#633244!important;border:1px solid #915268!important;box-shadow:none!important}
-        .quiet-lobby-preview.tv-login-shell.tv-show-v3 .group-entry-panel button.waiting-group-add{background:#252e46!important;border:1px solid #4d5974!important;color:#fff!important;box-shadow:none!important}
-        .quiet-lobby-preview.tv-login-shell.tv-show-v3 .group-entry-panel button.waiting-group-add:disabled{opacity:.55!important}
-        .quiet-lobby-preview .group-entry-lobby .waiting-group-card{background:#1b2639!important;border:1px solid #3c4a61!important;box-shadow:none!important;border-radius:15px!important;padding:17px 14px!important;gap:12px!important}
-        .quiet-lobby-preview .group-entry-lobby .waiting-group-card h2{font-size:clamp(16px,4.7vw,21px)!important;text-transform:none!important;letter-spacing:0!important;color:#efdfc3!important;background:none!important}
-        .quiet-lobby-preview .group-entry-lobby .waiting-group-roster{border:0!important;background:#151e30!important;border-radius:10px!important;padding:12px!important}
-        .quiet-lobby-preview .group-entry-lobby .waiting-group-roster h3{font-size:15px!important;color:#d9dfeb!important;background:none!important;text-transform:none!important}
-        .quiet-lobby-preview .group-entry-lobby .waiting-group-count{font-weight:500!important;color:#b6bfd0!important}
-        .quiet-lobby-preview .group-entry-panel input{background:#172031!important;border-color:#45526b!important;color:#f4f6fb!important;box-shadow:none!important}
-        .quiet-lobby-preview .group-entry-panel input::placeholder{color:#a7b2c6!important}
-        .quiet-lobby-preview .group-entry-panel h2,.quiet-lobby-preview .group-entry-panel h3{background:none!important;text-transform:none!important;letter-spacing:0!important;text-shadow:none!important}
-        .quiet-lobby-preview .demo-entry-link button{background:#202b40!important;border:1px solid #53617b!important;box-shadow:none!important;font-weight:650!important}
-        .quiet-lobby-preview button:hover:not(:disabled){transform:none!important;filter:brightness(1.08);box-shadow:none!important}
-        .quiet-lobby-preview button:focus-visible,.quiet-lobby-preview input:focus-visible{outline:2px solid #e4c78d!important;outline-offset:3px}
-      `}</style>
+
     </div>
   );
 }

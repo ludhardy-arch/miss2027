@@ -234,6 +234,15 @@ const server=http.createServer(async(req,res)=>{
     const uid=user.uid;
     if(!/^[a-zA-Z0-9_-]{1,128}$/.test(uid)||["__proto__","constructor","prototype"].includes(uid))return reply(res,403,{error:"unsupported_identity"});
     const isRegie=uid===ADMIN_UID&&user.firebase?.sign_in_provider==="google.com";
+    if(url.pathname==="/admin/traffic/reset"){
+      if(!isRegie)return reply(res,403,{error:"admin_required"});
+      if(req.method!=="POST")return reply(res,405,{error:"method_not_allowed"});
+      const b=await body(req);
+      if(b.confirmed!==true)return reply(res,400,{error:"confirmation_required"});
+      if(limited("traffic:reset:"+uid,3))return reply(res,429,{error:"too_many_requests"});
+      if(!await siteTraffic.reset())return reply(res,503,{error:"traffic_reset_not_verified"});
+      return reply(res,200,{...await siteTraffic.snapshot(),reset:true});
+    }
     if(url.pathname==="/admin/traffic"){
       if(!isRegie)return reply(res,403,{error:"admin_required"});
       if(req.method!=="GET")return reply(res,405,{error:"method_not_allowed"});

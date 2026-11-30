@@ -1,5 +1,5 @@
 import http from "node:http";
-import {inboxKey,contactKey,validContactNonce,contactArchive,contactUnread,contactList,createContact,changeContact} from "./visitorInbox.mjs";
+import {inboxKey,contactKey,validContactNonce,contactArchive,contactUnread,contactList,createContact,changeContact,validSupportSecret,supportId,visitorThread,appendSupport,readSupport} from "./visitorInbox.mjs";
 import {createTrafficArchive} from "./siteTraffic.mjs";
 import {randomBytes,randomUUID,createHash,scrypt,timingSafeEqual} from "node:crypto";
 import {promisify} from "node:util";
@@ -249,6 +249,24 @@ const server=http.createServer(async(req,res)=>{
       if(limited("traffic:admin:"+uid,30))return reply(res,429,{error:"too_many_requests"});
       return reply(res,200,await siteTraffic.snapshot());
     }
+    if(url.pathname==="/visitor/conversation"){
+      if(req.method!=="POST")return reply(res,405,{error:"method_not_allowed"});
+      const b=await body(req);
+      if(!validSupportSecret(b.secret)||!["view","send","read"].includes(b.action))return reply(res,400,{error:"invalid_fields"});
+      const id=supportId(b.secret),key=inboxKey(credentials.private_key),now=Date.now();
+      if(limited("support:global",1800)||limited("support:uid:"+uid,30)||limited("support:id:"+id,30))return reply(res,429,{error:"too_many_requests"});
+      const access=await directRootAccess("visitorInbox/miss2027/"+id);
+      if(b.action==="view")return reply(res,200,visitorThread(id,(await access.read()).state,key));
+      if(b.action==="read"){
+        const result=await conditionalWrite({...access,operation:state=>readSupport(state,b.through)});
+        return reply(res,result.status,result.body);
+      }
+      if(limited("support:send-global",30)||limited("support:send:"+uid,6,600000))return reply(res,429,{error:"too_many_requests"});
+      const all=await directRootAccess("visitorInbox/miss2027");
+      const result=await conditionalWrite({...all,operation:state=>appendSupport(state,{id,side:"visitor",nonce:b.nonce,name:b.name,text:b.text,now,key})});
+      if(result.status===200)readCache.invalidate();
+      return reply(res,result.status,result.body);
+    }
     if(url.pathname==="/visitor/contact"){
       if(req.method!=="POST")return reply(res,405,{error:"method_not_allowed"});
       if(limited("visitor:global",30)||limited("visitor:"+uid,3,600000))return reply(res,429,{error:"too_many_requests"});
@@ -267,7 +285,7 @@ const server=http.createServer(async(req,res)=>{
       if(req.method==="GET"){const archive=(await access.read()).state;return reply(res,200,{messages:contactList(archive,inboxKey(credentials.private_key)),unread:contactUnread(archive)});}
       if(req.method==="POST"){
         const b=await body(req),now=Date.now();
-        const result=await conditionalWrite({...access,operation:state=>changeContact(state,{id:b.id,action:b.action,now})});
+        const result=await conditionalWrite({...access,operation:state=>b.action==="reply"?appendSupport(state,{id:b.id,side:"admin",nonce:b.nonce,text:b.text,now,key:inboxKey(credentials.private_key)}):changeContact(state,{id:b.id,action:b.action,now})});
         if(result.status===200)readCache.invalidate();
         return reply(res,result.status,result.body);
       }

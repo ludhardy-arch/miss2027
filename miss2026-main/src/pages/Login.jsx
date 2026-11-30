@@ -507,11 +507,6 @@ export default function Login({ setUser }) {
           <style>{`
             .rules-intro-2027{color:#fff;text-align:center;display:grid;gap:14px;margin:0 0 18px;position:relative}
             .rules-intro-2027 *{box-sizing:border-box}
-            .rules-intro-2027 .intro-independent{padding:10px 6px 13px;border-bottom:1px solid #e8bc7255;background:radial-gradient(ellipse at 50% 0%,#d9aa4820,transparent 75%)}
-            .rules-intro-2027 .intro-kicker{display:flex;align-items:center;justify-content:center;gap:8px;color:#ffe0a2;font:700 clamp(16px,4.7vw,21px)/1.2 Georgia,"Times New Roman",serif}
-            .rules-intro-2027 .intro-kicker::before,.rules-intro-2027 .intro-kicker::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#f5d38d)}
-            .rules-intro-2027 .intro-kicker::after{transform:rotate(180deg)}
-            .rules-intro-2027 .intro-independent p{color:#e6e5f4;font-size:clamp(12px,3.55vw,15px);line-height:1.45;margin:7px 0 0}
             .rules-intro-2027 .intro-title{font:700 clamp(19px,5.2vw,25px)/1.25 Georgia,"Times New Roman",serif;color:#ffe0a2;margin:0;text-shadow:0 0 12px #ffbf5d44}
             .rules-intro-2027 .intro-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
             .rules-intro-2027 .intro-option{position:relative;display:flex;align-items:center;flex-direction:column;gap:7px;min-width:0;padding:13px 7px 12px;border-radius:20px;border:1px solid var(--tone);background:radial-gradient(ellipse at 50% 0%,var(--halo),transparent 80%),linear-gradient(160deg,var(--fill),#111738);box-shadow:0 0 11px var(--halo),inset 0 0 13px var(--halo)}
@@ -519,14 +514,7 @@ export default function Login({ setUser }) {
             .rules-intro-2027 .intro-option-icon svg{width:25px;height:25px;display:block}
             .rules-intro-2027 .intro-option strong{font-size:clamp(13px,3.8vw,17px);line-height:1.2;color:#fff}
             .rules-intro-2027 .intro-option p{font-size:clamp(12px,3.45vw,15px);line-height:1.35;margin:0;color:#e9e9ff;font-weight:400}
-            .rules-intro-2027 .intro-recap{display:grid;gap:5px;text-align:center;border-top:1px solid #edc57c66;border-bottom:1px solid #edc57c66;padding:12px 3px;background:radial-gradient(ellipse at 50% 50%,#b58a3420,transparent 85%)}
-            .rules-intro-2027 .intro-recap strong{font-size:clamp(15px,4.3vw,19px);color:#ffe0a2;line-height:1.25}
-            .rules-intro-2027 .intro-recap span{font-size:clamp(12px,3.6vw,15px);color:#fff;line-height:1.4}
           `}</style>
-          <div className="intro-independent">
-            <div className="intro-kicker">Un jeu indépendant</div>
-            <p>Pour s’amuser entre amis ou en famille, sans aucune influence sur les votes officiels ni sur l’élection de Miss France.</p>
-          </div>
           <h2 className="intro-title">Deux façons de jouer</h2>
           <div className="intro-options">
             <div className="intro-option" style={{"--tone":"#6bbfff","--halo":"#2389ed45","--fill":"#123f77"}}>
@@ -539,10 +527,6 @@ export default function Login({ setUser }) {
               <strong>Groupe privé</strong>
               <p>Crée ton groupe ou rejoins tes amis et ta famille.</p>
             </div>
-          </div>
-          <div className="intro-recap">
-            <strong>Un seul vote par tour !</strong>
-            <span>Les mêmes points dans tous tes groupes.<br/>Un classement différent dans chacun.</span>
           </div>
         </div>
         <div className="rules-flow-2027">

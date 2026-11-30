@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from "react";
+import {trafficAdminExcluded,setTrafficAdminExcluded} from "../siteTraffic.mjs";
 const FIVE=300000,HOUR=3600000;
 const num=n=>Number.isFinite(n)?n.toLocaleString("fr-FR"):"—";
 const time=t=>new Date(t).toLocaleTimeString("fr-FR",{timeZone:"Europe/Paris",hour:"2-digit",minute:"2-digit"});
@@ -17,11 +18,22 @@ const cell={border:"1px solid #466d99",borderRadius:13,padding:"12px 8px",backgr
 export default function TrafficPanel({request}){
  const [data,setData]=useState(null),[error,setError]=useState(""),[period,setPeriod]=useState("6h"),[expanded,setExpanded]=useState(false),[selected,setSelected]=useState(null);
  const requestRef=useRef(request);requestRef.current=request;
+ const [excluded,setExcluded]=useState(trafficAdminExcluded),[resetBusy,setResetBusy]=useState(false),[actionNotice,setActionNotice]=useState("");
+ const resetting=useRef(false),version=useRef(0);
+ useEffect(()=>{const sync=()=>setExcluded(trafficAdminExcluded());window.addEventListener("storage",sync);window.addEventListener("miss-traffic-preference",sync);return()=>{window.removeEventListener("storage",sync);window.removeEventListener("miss-traffic-preference",sync);};},[]);
+ function toggleExclusion(){const next=!trafficAdminExcluded();if(!setTrafficAdminExcluded(next)){setActionNotice("Impossible de mémoriser le réglage dans ce navigateur.");return;}setExcluded(next);setActionNotice(next?"Ce navigateur est exclu des prochaines visites. Ses onglets actifs disparaissent sous 2 min 30.":"Exclusion administrateur désactivée. Le choix de confidentialité reste respecté.");}
+ async function resetTraffic(){
+  if(resetting.current||!window.confirm("Effacer définitivement tout l’historique de fréquentation, y compris les visites des autres personnes ? Les inscriptions, votes et messages seront conservés."))return;
+  resetting.current=true;version.current++;setResetBusy(true);setActionNotice("");
+  try{const v=await requestRef.current("/admin/traffic/reset",{confirmed:true});if(v.reset!==true||!Number.isFinite(v.sampledAt)||!Number.isFinite(v.active))throw Error("Non confirmé");setData(v);setSelected(null);setError("");setActionNotice("Historique remis à zéro. Les prochaines ouvertures seront comptabilisées.");}
+  catch{setActionNotice("Remise à zéro non confirmée. Actualise les statistiques avant de réessayer.");}
+  finally{resetting.current=false;setResetBusy(false);}
+ }
  useEffect(()=>{
   let alive=true,busy=false;
-  async function poll(){if(!alive||busy||document.visibilityState==="hidden")return;busy=true;
-   try{const v=await requestRef.current("/admin/traffic");if(!Number.isFinite(v?.sampledAt)||!Number.isFinite(v?.active))throw Error("Mesure indisponible");if(alive){setData(v);setError("");}}
-   catch{if(alive)setError("Actualisation impossible. Dernières données conservées.");}finally{busy=false;}
+  async function poll(){if(!alive||busy||resetting.current||document.visibilityState==="hidden")return;busy=true;const seq=version.current;
+   try{const v=await requestRef.current("/admin/traffic");if(!Number.isFinite(v?.sampledAt)||!Number.isFinite(v?.active))throw Error("Mesure indisponible");if(alive&&seq===version.current){setData(v);setError("");}}
+   catch{if(alive&&seq===version.current)setError("Actualisation impossible. Dernières données conservées.");}finally{busy=false;}
   }
   void poll();const timer=setInterval(poll,15000);document.addEventListener("visibilitychange",poll);window.addEventListener("online",poll);
   return()=>{alive=false;clearInterval(timer);document.removeEventListener("visibilitychange",poll);window.removeEventListener("online",poll);};
@@ -39,6 +51,14 @@ export default function TrafficPanel({request}){
    <span>FRÉQUENTATION DU SITE {expanded?"⌃":"⌄"}</span>
   </button>
   {expanded&&<div id="regie-traffic" className="regie-expand regie-kpi-detail regie-traffic-detail" style={{display:"grid",gap:12}}>
+   <div style={{display:"grid",gap:8,padding:12,border:"1px solid #55749e",borderRadius:10,background:"#162b4c"}}>
+    <strong style={{fontSize:14}}>Mes propres visites</strong>
+    <button type="button" aria-pressed={excluded} onClick={toggleExclusion} style={{padding:"10px 12px",border:"1px solid "+(excluded?"#80f3b3":"#7f9cc1"),borderRadius:9,background:excluded?"#155139":"#243f6a",color:"#fff",fontSize:13}}>{excluded?"✓ Ce navigateur est exclu · Réactiver":"Exclure ce navigateur des statistiques"}</button>
+    <small style={{color:"#c4d5ef",lineHeight:1.45}}>À activer une fois sur chacun de tes navigateurs. Les visites déjà enregistrées ne sont pas modifiées.</small>
+    <button type="button" disabled={resetBusy||!data?.archiveHealthy} onClick={()=>void resetTraffic()} style={{padding:"9px 12px",border:"1px solid #e996a6",borderRadius:9,background:"#663044",color:"#fff",fontSize:13}}>{resetBusy?"Remise à zéro…":"Remettre à zéro les statistiques"}</button>
+    <small style={{color:"#c4d5ef"}}>Efface l’historique des visites de tous les visiteurs, sans toucher au jeu. Les onglets encore actifs restent visibles.</small>
+    {actionNotice&&<p role="status" style={{margin:0,fontSize:13,color:"#ffe1a0"}}>{actionNotice}</p>}
+   </div>
    <div style={{fontSize:12,color:error?"#ffcc86":"#80f3b3"}}>{error|| (data?"● EN DIRECT · actualisation 15 s":"Connexion aux statistiques…")}</div>
    <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8}}>
     {[["Onglets actifs",data?.active,"Signal reçu depuis moins de 2 min 30"],["Visites · 1 h",lastHour,"Dernières tranches de 5 minutes"],["Visites · 24 h",total24,"Dernières 24 heures"],["Visites · 7 j",total7,"Derniers 7 jours"]].map(([label,value,hint])=><div style={cell} key={label}><span style={{fontSize:12,color:"#bcd0ed"}}>{label}</span><strong style={{fontSize:28,color:"#a4f8cf",fontVariantNumeric:"tabular-nums"}}>{num(value)}</strong><small style={{fontSize:10,color:"#bcd0ed"}}>{hint}</small></div>)}

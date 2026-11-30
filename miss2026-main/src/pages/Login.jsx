@@ -1,3 +1,4 @@
+import TrafficNotice from "../components/TrafficNotice";
 import React, { useContext, useState, useEffect, useRef } from "react";
 import { AppContext } from "../context/AppContext";
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
@@ -796,6 +797,7 @@ export default function Login({ setUser }) {
           {simulatedPlayerApp&&<a href={TEST_ORIGIN+"/#/login"} style={{color:"#c6d3ee",fontSize:12}}>Revenir à ma session normale</a>}
         </div>}
         {!simulatedPlayerApp&&<a href={adminSessionUrl(window.location.href)} target="_blank" rel="noopener noreferrer" style={{color:"#9ba8c8",fontSize:12,textDecoration:"underline",textUnderlineOffset:3}}>Administrateur</a>}
+        <TrafficNotice/>
       </footer>}
     </div>
   );

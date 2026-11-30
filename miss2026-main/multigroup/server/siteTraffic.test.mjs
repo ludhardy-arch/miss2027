@@ -28,3 +28,22 @@ test("flush preserves aggregate history and does not duplicate already saved vis
  restarted.accept(id2,"open");await restarted.flush();assert.equal((await restarted.snapshot()).hour[now],2);
  assert.equal(Object.keys(data).sort().join(","),"five,hour,startedAt");
 });
+
+test("traffic reset clears saved and pending history while retaining active tabs",async()=>{
+ let now=Date.UTC(2026,10,30,10),data=null,fail=false;
+ const ref={get:async()=>({val:()=>data}),transaction:async f=>{if(fail)throw Error();data=f(data);return {committed:true,snapshot:{val:()=>data}};}};
+ const c=createTrafficArchive(ref,{clock:()=>now});c.accept(id,"open");await c.flush();c.accept(id2,"open");
+ fail=true;assert.equal(await c.reset(),false);assert.equal((await c.snapshot()).five[now],2);
+ fail=false;now+=1000;assert.equal(await c.reset(),true);
+ let snap=await c.snapshot();assert.equal(snap.startedAt,now);assert.equal(snap.active,2);assert.deepEqual(snap.five,{});assert.deepEqual(snap.hour,{});
+ c.accept(id,"ping");await c.flush();assert.deepEqual((await c.snapshot()).five,{});
+ c.accept("c".repeat(32),"open");await c.flush();assert.equal(Object.values((await c.snapshot()).five)[0],1);
+ const restart=createTrafficArchive(ref,{clock:()=>now+1000});assert.equal((await restart.snapshot()).startedAt,now);assert.equal(Object.values((await restart.snapshot()).five)[0],1);
+});
+test("reset waits for an in-flight flush and does not restore its old batch",async()=>{
+ let now=Date.UTC(2026,10,30,10),data=null,release,entered;
+ const gate=new Promise(r=>{release=r;}),ready=new Promise(r=>{entered=r;});let first=true;
+ const ref={get:async()=>({val:()=>data}),transaction:async f=>{if(first){first=false;entered();await gate;}data=f(data);return {committed:true,snapshot:{val:()=>data}};}};
+ const c=createTrafficArchive(ref,{clock:()=>now});c.accept(id,"open");const flush=c.flush();await ready;
+ const reset=c.reset();assert.equal(c.accept(id2,"open"),503);release();await flush;assert.equal(await reset,true);assert.deepEqual((await c.snapshot()).five,{});
+});

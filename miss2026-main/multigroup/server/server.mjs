@@ -1,4 +1,5 @@
 import http from "node:http";
+import {contactKey,validContactNonce,contactArchive,contactUnread,contactList,createContact,changeContact} from "./visitorInbox.mjs";
 import {createTrafficArchive} from "./siteTraffic.mjs";
 import {randomBytes,randomUUID,createHash,scrypt,timingSafeEqual} from "node:crypto";
 import {promisify} from "node:util";
@@ -237,6 +238,30 @@ const server=http.createServer(async(req,res)=>{
       if(limited("traffic:admin:"+uid,30))return reply(res,429,{error:"too_many_requests"});
       return reply(res,200,await siteTraffic.snapshot());
     }
+    if(url.pathname==="/visitor/contact"){
+      if(req.method!=="POST")return reply(res,405,{error:"method_not_allowed"});
+      if(limited("visitor:global",30)||limited("visitor:"+uid,3,600000))return reply(res,429,{error:"too_many_requests"});
+      const b=await body(req);
+      if(!validContactNonce(b.nonce))return reply(res,400,{error:"invalid_fields"});
+      const id=contactKey(uid,b.nonce),now=Date.now();
+      const access=await directRootAccess("visitorInbox/miss2027");
+      const result=await conditionalWrite({...access,operation:state=>createContact(state,{id,name:b.name,email:b.email,text:b.text,now})});
+      if(result.status===200)readCache.invalidate();
+      return reply(res,result.status,result.body);
+    }
+    if(url.pathname==="/admin/visitor-inbox"){
+      if(!isRegie)return reply(res,403,{error:"admin_required"});
+      if(limited("visitor:admin:"+uid,30))return reply(res,429,{error:"too_many_requests"});
+      const access=await directRootAccess("visitorInbox/miss2027");
+      if(req.method==="GET"){const archive=(await access.read()).state;return reply(res,200,{messages:contactList(archive),unread:contactUnread(archive)});}
+      if(req.method==="POST"){
+        const b=await body(req),now=Date.now();
+        const result=await conditionalWrite({...access,operation:state=>changeContact(state,{id:b.id,action:b.action,now})});
+        if(result.status===200)readCache.invalidate();
+        return reply(res,result.status,result.body);
+      }
+      return reply(res,405,{error:"method_not_allowed"});
+    }
     const lane=trafficLane(url.pathname,req.method,isRegie);
     if(!traffic.allow(lane,uid))return reply(res,429,{error:lane==="chat"?"chat_busy":"too_many_requests"});
     await ensureScheduledOpening();
@@ -336,7 +361,7 @@ const server=http.createServer(async(req,res)=>{
     }
     if(url.pathname==="/admin/game"||url.pathname==="/admin/round"||url.pathname==="/admin/finale"||url.pathname==="/admin/votes"||url.pathname==="/admin/connections"){
       if(uid!=="fma5bvfcCRYoS1kBf0CUFdBVowJ3"||user.firebase?.sign_in_provider!=="google.com")return reply(res,403,{error:"admin_required"});
-      if(req.method==="GET"&&url.pathname==="/admin/game"){const root=await readCache.get();return reply(res,200,{...adminGameView(root),feedbackUnread:feedbackUnread(feedbackArchive(root)),loadStats:loadStats()});}
+      if(req.method==="GET"&&url.pathname==="/admin/game"){const root=await readCache.get();return reply(res,200,{...adminGameView(root),feedbackUnread:feedbackUnread(feedbackArchive(root)),visitorUnread:contactUnread(contactArchive(root)),loadStats:loadStats()});}
       if(req.method==="POST"&&["/admin/votes","/admin/connections"].includes(url.pathname)){
         const b=await body(req),kind=url.pathname.endsWith("/votes")?"votes":"connections";
         let before;

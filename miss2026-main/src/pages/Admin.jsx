@@ -426,9 +426,9 @@ export default function Admin({ user, setUser }) {
       <section className="regie-kpis regie-service-kpis" aria-label="Statistiques du concours">
         <TrafficPanel request={adminRequest} registeredCount={nationalView?totalPlayers:null}/>
         <AdminFeedback visitor request={adminRequest} unread={nationalView?.visitorUnread}/>
-        <button type="button" className="regie-kpi" aria-expanded={groupsExpanded} onClick={()=>setGroupsExpanded(x=>!x)}><span className="regie-kpi-icon">♟</span><strong>{nationalView?groups.length:"…"}</strong><span>GROUPES CRÉÉS {groupsExpanded?"⌃":"⌄"}</span></button>
-        <button type="button" className="regie-kpi" aria-expanded={votesExpanded} data-regie-alert={missingVotesAlert?"true":undefined} title={missingVotesAlert?(totalPlayers-votedCount)+" vote(s) manquant(s) après clôture":undefined} onClick={()=>setVotesExpanded(x=>!x)}><span className="regie-kpi-icon green">✓</span><strong>{nationalView?`${votedCount}/${totalPlayers}`:"…"}</strong><span>VOTES VALIDÉS {votesExpanded?"⌃":"⌄"}</span></button>
-      {groupsExpanded&&<section className="regie-expand regie-kpi-detail" aria-label="Groupes et salles créés">
+        <button type="button" className="regie-kpi" aria-expanded={groupsExpanded} data-regie-side="left" onClick={()=>setGroupsExpanded(x=>!x)}><span className="regie-kpi-icon">♟</span><strong>{nationalView?groups.length:"…"}</strong><span>GROUPES CRÉÉS {groupsExpanded?"⌃":"⌄"}</span></button>
+        <button type="button" className="regie-kpi" aria-expanded={votesExpanded} data-regie-side="right" data-regie-alert={missingVotesAlert?"true":undefined} title={missingVotesAlert?(totalPlayers-votedCount)+" vote(s) manquant(s) après clôture":undefined} onClick={()=>setVotesExpanded(x=>!x)}><span className="regie-kpi-icon green">✓</span><strong>{nationalView?`${votedCount}/${totalPlayers}`:"…"}</strong><span>VOTES VALIDÉS {votesExpanded?"⌃":"⌄"}</span></button>
+      {groupsExpanded&&<section className="regie-expand regie-kpi-detail" data-regie-side="left" aria-label="Groupes et salles créés">
         <h3>GROUPES ET SALLES CRÉÉS</h3>
         <div className="regie-group-list">
           {groups.map(g=>{
@@ -467,7 +467,7 @@ export default function Admin({ user, setUser }) {
         {!groups.length&&<p className="regie-muted">Aucun groupe créé.</p>}
         {deleteFeedback&&<p role="status" style={{color:"#a7ffd2"}}>{deleteFeedback}</p>}
       </section>}
-      {votesExpanded&&<section className="regie-expand regie-kpi-detail"><h3>SUIVI DES VOTES · TOUR {tour}</h3>
+      {votesExpanded&&<section className="regie-expand regie-kpi-detail" data-regie-side="right"><h3>SUIVI DES VOTES · TOUR {tour}</h3>
       <div style={{margin:"10px 0 14px",display:"grid",gap:6}}>
         <button type="button" className="regie-vote-reminder" disabled={reminderBusy||!nationalView||!votesOpen||finaleStarted||gameId==="loading"||totalPlayers===votedCount} onClick={()=>void remindAllNonVoters()} style={{width:"100%",boxSizing:"border-box",minHeight:54,padding:"12px 10px",background:"#9a273c",border:"1px solid #ff8793",borderRadius:12,color:"#fff",fontWeight:800,fontSize:15,opacity:(!votesOpen||finaleStarted||totalPlayers===votedCount)?0.55:1}}>
           {reminderBusy?"Envoi des rappels…":"🔔 Alerter tous les non-votants"}{!reminderBusy&&nationalView&&" ("+(totalPlayers-votedCount)+")"}
@@ -494,18 +494,16 @@ export default function Admin({ user, setUser }) {
           })}
         </div>
         {!groups.length&&<p>Aucun groupe enregistré.</p>}
-        {!votesOpen&&<p className="regie-muted" style={{fontSize:12}}>Les rappels sont disponibles pendant l’ouverture des votes.</p>}
       </section>}
-        <button type="button" className="regie-kpi" aria-expanded={rankExpanded} onClick={()=>setRankExpanded(x=>!x)}><span className="regie-kpi-icon gold">🏆</span><strong className="regie-kpi-title">CLASSEMENT DES JOUEURS</strong><span aria-hidden="true">{rankExpanded?"⌃":"⌄"}</span></button>
-        <button type="button" className="regie-kpi" aria-expanded={favoritesExpanded} onClick={()=>setFavoritesExpanded(x=>!x)}><span className="regie-kpi-icon gold">★</span><strong>TOP 5</strong><span>MISS FAVORITES {favoritesExpanded?"⌃":"⌄"}</span></button>
-      {rankExpanded && <section className="regie-expand regie-kpi-detail"><h3>CLASSEMENT DES JOUEURS</h3><div className="regie-standing-list">{standings.map((p,i)=><div key={p.uid}><strong>{i===0?"👑":String(i+1).padStart(2,"0")}</strong><span>{p.pseudo}</span><b>{p.points} pts</b></div>)}</div>{!standings.length&&<p>Aucun score pour le moment.</p>}</section>}
-      {favoritesExpanded&&<section className="regie-expand regie-kpi-detail"><div className="regie-panel-heading"><h3>⭐ MISS FAVORITES</h3><span>TOUR {tour}</span></div>
+        <button type="button" className="regie-kpi" aria-expanded={rankExpanded} data-regie-side="left" onClick={()=>setRankExpanded(x=>!x)}><span className="regie-kpi-icon gold">🏆</span><strong className="regie-kpi-title">CLASSEMENT DES JOUEURS</strong><span aria-hidden="true">{rankExpanded?"⌃":"⌄"}</span></button>
+        <button type="button" className="regie-kpi" aria-expanded={favoritesExpanded} data-regie-side="right" onClick={()=>setFavoritesExpanded(x=>!x)}><span className="regie-kpi-icon gold">★</span><strong>TOP 5</strong><span>MISS FAVORITES {favoritesExpanded?"⌃":"⌄"}</span></button>
+      {rankExpanded && <section className="regie-expand regie-kpi-detail" data-regie-side="left"><h3>CLASSEMENT DES JOUEURS</h3><div className="regie-standing-list">{standings.map((p,i)=><div key={p.uid}><strong>{i===0?"👑":String(i+1).padStart(2,"0")}</strong><span>{p.pseudo}</span><b>{p.points} pts</b></div>)}</div>{!standings.length&&<p>Aucun score pour le moment.</p>}</section>}
+      {favoritesExpanded&&<section className="regie-expand regie-kpi-detail" data-regie-side="right"><div className="regie-panel-heading"><h3>⭐ MISS FAVORITES</h3><span>TOUR {tour}</span></div>
         {popularity.map(m=><div className="regie-popularity" key={m.id}><div><span>{m.label}</span><strong>{m.count} pts</strong></div><div className="regie-meter"><span style={{width:(100*m.count/maxPopularity)+"%"}} /></div></div>)}
-        <small className="regie-muted">Cumul des sélections · tours 1, 2 et finale</small>
       </section>}
-        <button type="button" className="regie-kpi" aria-expanded={chatExpanded} data-regie-alert={alertRooms.length>0?"true":undefined} aria-controls="regie-room-chat" onClick={()=>setChatExpanded(x=>!x)}><span className="regie-kpi-icon" aria-hidden="true">💬</span><strong className="regie-kpi-alert-count" style={{color:alertRooms.length?"#ffb4b4":undefined}}>{alertRooms.length?alertRooms.reduce((sum,g)=>sum+g.count,0)+" alerte(s)":alertDirectory!==null&&!alertError?"0 alerte":"—"}</strong><span>CHAT DES SALLES {chatExpanded?"⌃":"⌄"}</span></button>
+        <button type="button" className="regie-kpi" aria-expanded={chatExpanded} data-regie-side="left" data-regie-alert={alertRooms.length>0?"true":undefined} aria-controls="regie-room-chat" onClick={()=>setChatExpanded(x=>!x)}><span className="regie-kpi-icon" aria-hidden="true">💬</span><strong className="regie-kpi-alert-count" style={{color:alertRooms.length?"#ffb4b4":undefined}}>{alertRooms.length?alertRooms.reduce((sum,g)=>sum+g.count,0)+" alerte(s)":alertDirectory!==null&&!alertError?"0 alerte":"—"}</strong><span>CHAT DES SALLES {chatExpanded?"⌃":"⌄"}</span></button>
         <ConsumptionPanel stats={nationalView?.loadStats} error={nationalError}/>
-      <section id="regie-room-chat" className="regie-expand regie-kpi-detail" aria-label="Chat des salles" hidden={!chatExpanded}>
+      <section id="regie-room-chat" className="regie-expand regie-kpi-detail" data-regie-side="left" aria-label="Chat des salles" hidden={!chatExpanded}>
         {chatExpanded&&<>
         <h3>💬 CHAT DES SALLES</h3>
         {alertDirectory!==null&&!alertError&&alertRooms.length===0&&<p className="regie-muted" role="status">Aucune alerte en attente.</p>}

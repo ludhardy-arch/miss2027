@@ -33,7 +33,7 @@ export default function PublicInvitation(){
        <div className="miss-invite-crown"><img src="/images/couronne-prestige.svg" alt=""/></div>
        <div className="miss-invite-kicker">INVITATION À JOUER</div>
        <h2>MISS FRANCE 2027</h2>
-       <p className="public-invitation-tagline">Réunis tes amis !!! Chacun son pronostic</p>
+       <p className="public-invitation-tagline">Réunis tes amis, à vos pronostics !</p>
        <div className="miss-invite-date">Samedi 12 décembre à 21 h</div>
        <div className="miss-invite-opening">Ouverture du jeu à 20 h 40</div>
        <div className="miss-invite-goldline"><i/></div>

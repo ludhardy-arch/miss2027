@@ -668,12 +668,14 @@ export default function Login({ setUser }) {
             color:#fff!important;border:2px solid #46ff9b!important;
             box-shadow:0 0 9px #00e58a,0 0 20px rgba(0,235,137,.35)!important;font-size:16px;
           }
-          .tv-login-shell .group-entry-panel button.group-entry-countdown:disabled {
-            opacity:1!important;cursor:not-allowed;
+          .tv-login-shell .group-entry-panel button.group-entry-countdown:disabled {cursor:not-allowed}
+          .tv-login-shell .group-entry-panel button.group-entry-countdown {
+            opacity:1!important;
             min-height:90px;padding:15px 8px!important;
             box-sizing:border-box;display:grid;gap:10px;align-content:center;
             text-align:center;line-height:1.35;
           }
+          .tv-login-shell .group-entry-panel button.group-entry-countdown:enabled {cursor:pointer}
           .group-entry-countdown-label { display:block;color:#fff;font-size:16px;font-weight:800; }
           .group-entry-clock {
             display:flex;justify-content:center;align-items:baseline;gap:clamp(5px,2vw,13px);

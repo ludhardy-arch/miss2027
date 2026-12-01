@@ -46,6 +46,7 @@ async function groupRequest(path,body) {
 
 export default function Login({ setUser }) {
   const { connectionsOpen, connectionsLoaded, connectionsError, demoEnabled, demoLoaded, gameId, finaleStarted } = useContext(AppContext);
+  const accessNotice = useRef(null);
   const [showRules, setShowRules] = useState(false);
   const [pseudo, setPseudo] = useState("");
   const [entryMode, setEntryMode] = useState("home");
@@ -451,7 +452,9 @@ export default function Login({ setUser }) {
     const label = isPublic ? "Rejoindre un groupe public et jouer" : resume&&finaleStarted ? "Voir mes résultats" : "Accéder au concours";
     if (canEnter || (resume && finaleStarted && connectionsLoaded && !connectionsError)) return <button type="button" className="group-entry-green" onClick={action} disabled={disabled || pending}
       style={{...greenButton,opacity:disabled || pending ? .55 : 1}}>{label}</button>;
-    return <button type="button" className="group-entry-green group-entry-countdown" disabled
+    const explainAccess = !isPublic && connectionsLoaded && !connectionsError;
+    return <><button type="button" className="group-entry-green group-entry-countdown" disabled={!explainAccess} aria-haspopup={explainAccess ? "dialog" : undefined}
+      onClick={() => accessNotice.current?.showModal()}
       aria-label={connectionsError ? "Impossible de vérifier les connexions" : !connectionsLoaded ? "Connexion au serveur en cours" : remaining.total > 0 ? label + " dans " + remaining.days + " jours, " + remaining.hours + " heures, " + remaining.minutes + " minutes et " + remaining.seconds + " secondes" : "En attente de l’administrateur"}>
       {connectionsError ? "⚠️ Impossible de vérifier les connexions"
         : !connectionsLoaded ? "⏳ Connexion au serveur en cours…"
@@ -469,13 +472,26 @@ export default function Login({ setUser }) {
           <span className="group-entry-countdown-label">{label}</span>
           <span className="group-entry-clock-wait">En attente de l’ouverture des connexions</span>
         </>}
-    </button>;
+    </button>
+      {explainAccess && <dialog ref={accessNotice} aria-labelledby="access-notice-title" className="access-notice">
+        <h2 id="access-notice-title">Accès au concours</h2>
+        <p>{remaining.total > 0
+          ? `Le concours sera accessible dans ${remaining.days} j ${remaining.hours} h ${remaining.minutes} min ${remaining.seconds} s.`
+          : "Le concours ouvrira dès que la régie donnera le départ."}</p>
+        {!groupsLocked && lobbyGroups.length < 3 && <p>En attendant, tu peux déjà créer tes groupes.</p>}
+        <button type="button" style={entryButton} onClick={() => accessNotice.current?.close()}>J’ai compris</button>
+      </dialog>}
+    </>;
   }
 
 
   return (
     <div className="tv-login-shell tv-show-v3 single-crown-lobby">
       <style>{`
+        .access-notice{box-sizing:border-box;width:min(88vw,360px);padding:20px;border:1px solid #dfbe7b;border-radius:16px;background:#14234d;color:#fff;text-align:center}
+        .access-notice::backdrop{background:rgba(4,8,24,.7)}
+        .access-notice h2{color:#ffe5ad;font-size:21px;margin:0}
+        .access-notice p{margin:12px 0;line-height:1.45}
         .single-crown-lobby.tv-login-shell.tv-show-v3 .tv-hero{position:relative;isolation:isolate;overflow:visible!important;width:100%!important;margin:0 auto 20px!important;padding:clamp(28px,9vw,54px) 8px 26px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;backdrop-filter:none!important}
         .single-crown-lobby.tv-login-shell .tv-hero::before,.single-crown-lobby.tv-login-shell .tv-hero::after{display:none!important}
         .single-crown-lobby .single-crown-rays{position:absolute;z-index:-1;pointer-events:none;top:0;left:-15px;right:-15px;height:100%;background:linear-gradient(180deg,transparent 30%,#07113e00 65%,#07113e00),url("/images/grand-show-stage.svg") center top / cover no-repeat;mask-image:linear-gradient(to bottom,#000 0%,#000 38%,transparent 100%);-webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 38%,transparent 100%)}

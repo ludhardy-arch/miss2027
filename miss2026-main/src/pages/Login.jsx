@@ -381,7 +381,7 @@ export default function Login({ setUser }) {
       
       restoredIdentity.current=firebaseIdentity;
       const fresh=await groupRequest("/groups/me");
-      showLobby(fresh);setRenameNotice("Ton groupe est créé ! Appuie sur « Inviter mes amis » dans le groupe "+result.group.name+".");
+      showLobby(fresh);setRenameNotice("Ton groupe est créé ! Dans le groupe "+result.group.name+", appuie sur « Inviter dans ce groupe ».");
     }catch(err){
       if(err.code==="already_member"){
         try{const membership=await groupRequest("/groups/me");if(membership.group){showLobby(membership);return;}}catch{}

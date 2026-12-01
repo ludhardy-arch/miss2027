@@ -77,7 +77,7 @@ export default function WaitingGroups({groups=[],buttonStyle,onJoin,onCreate,onI
    const canInvite=group.isOwner&&!!onInvite;
    return <article className="compact-group" key={group.id}>
     <div className="compact-group-header"><h3 className="compact-group-name">{group.name}</h3></div>
-    {canInvite&&<button type="button" className="compact-invite" disabled={pending||groupLocked||total>=30} onClick={()=>onInvite(group.id)}><Share/><span>Inviter mes amis</span></button>}
+    {canInvite&&<button type="button" className="compact-invite" disabled={pending||groupLocked||total>=30} onClick={()=>onInvite(group.id)}><Share/><span>Inviter dans ce groupe</span></button>}
     {canManage&&requests>0&&<details className="compact-requests"><summary>🔔 {requests} demande{requests>1?"s":""} de réintégration <span aria-hidden="true">⌄</span></summary>{group.rejoinRequests.map(request=><div key={request.uid} className="compact-request"><span>{request.pseudo} souhaite revenir dans le groupe.</span><div className="compact-request-actions"><button type="button" className="compact-accept" disabled={pending||groupLocked} onClick={()=>onOwnerAction(group.id,"accept_rejoin",request.uid)}>Accepter</button><button type="button" className="compact-refuse" disabled={pending||groupLocked} onClick={()=>onOwnerAction(group.id,"refuse_rejoin",request.uid)}>Refuser</button></div></div>)}</details>}
     <details className="compact-roster">
      <summary>

@@ -10,7 +10,6 @@ import { auth,adminSession } from "../firebase";
 import ChatBubble from "../components/ChatBubble";
 import ConsumptionPanel from "../components/ConsumptionPanel";
 import TrafficPanel from "../components/TrafficPanel";
-import PublicInvitation from "../components/PublicInvitation";
 import AdminFeedback from "../components/AdminFeedback";
 import {getReadMarker,saveReadMarker,newest,countUnread,emptyMarker} from "../chatUnread.mjs";
 import { signOut } from "firebase/auth";
@@ -405,17 +404,12 @@ export default function Admin({ user, setUser }) {
 
       {finaleStarted && <p role="status">Show national lancé : résultats figés.</p>}
 
-      <header className="regie-header">
-        <div><span className="regie-eyebrow">♛ MISS FRANCE 2027</span><h1>RÉGIE DU DIRECT</h1><p>PILOTAGE DU CONCOURS <strong>TOUR {tour} / 3</strong></p></div>
-        <div className="regie-header-right"><span className="regie-live">● LIVE</span><button type="button" className="regie-logout" disabled={loggingOut} onClick={handleLogout}>↪ {loggingOut?"Déconnexion…":"Se déconnecter"}</button></div>
-      </header>
+      <header className="regie-header" style={{justifyContent:"center",padding:"12px 16px",marginBottom:12}}><h1 style={{margin:0,fontSize:"clamp(20px,4.5vw,28px)",color:"#f2cc86"}}>TOUR {tour} / 3</h1></header>
 
-      <PublicInvitation/>
       {alertRooms.length>0&&<div className="regie-chat-alerts" role="alert">{alertRooms.map(g=><button type="button" key={g.id} className="regie-chat-alert-button" onClick={()=>openAlertRoom(g.id)}>⚠ ALERTE CHAT · {g.name} ({g.count})</button>)}</div>}
       {alertError&&<p role="alert" style={{color:"#ffb3b3"}}>Suivi des alertes indisponible : {alertError} <button type="button" onClick={()=>void loadAlerts()}>Réessayer</button></p>}
       {nationalError&&<p role="alert" style={{color:"#ffb3b3"}}>Statistiques non actualisées : {nationalError}</p>}
       {!nationalView&&!nationalError&&<p role="status">Chargement des inscriptions…</p>}
-      {nationalView&&<p className="regie-muted">{nationalView.groupCount} salles et groupes · suivi national</p>}
       <section className="regie-controls"><h2>COMMANDES DE LA RÉGIE</h2><div className="regie-control-grid">
         <button type="button" className={"regie-switch "+(connectionsOpen?"is-on":"is-off")} disabled={controlBusy||gameId==="loading"} onClick={()=>void toggleControl("connections",!connectionsOpen)}><span>⇥</span><b>OUVERTURE DU JEU</b><strong>{connectionsOpen?"ON":"OFF"}</strong></button>
         <button type="button" className={"regie-switch "+(votesOpen?"is-on":"is-off")+(!connectionsOpen&&!votesOpen?" regie-votes-locked":"")} disabled={controlBusy||finaleStarted||gameId==="loading"||(!connectionsOpen&&!votesOpen)} onClick={()=>void toggleControl("votes",!votesOpen)}><span>✉</span><b>VOTES</b><strong>{votesOpen?"ON":"OFF"}</strong>{!connectionsOpen&&!votesOpen&&<small>🔒 Ouvre le jeu d’abord</small>}</button>
@@ -439,7 +433,6 @@ export default function Admin({ user, setUser }) {
         <button type="button" className="regie-kpi" aria-expanded={chatExpanded} data-regie-alert={alertRooms.length>0?"true":undefined} aria-controls="regie-room-chat" onClick={()=>setChatExpanded(x=>!x)}><span className="regie-kpi-icon" aria-hidden="true">💬</span><strong className="regie-kpi-alert-count" style={{color:alertRooms.length?"#ffb4b4":undefined}}>{alertRooms.length?alertRooms.reduce((sum,g)=>sum+g.count,0)+" alerte(s)":alertDirectory!==null&&!alertError?"0 alerte":"—"}</strong><span>CHAT DES SALLES {chatExpanded?"⌃":"⌄"}</span></button>
         <ConsumptionPanel stats={nationalView?.loadStats} error={nationalError}/>
       </section>
-      <AdminFeedback request={adminRequest} unread={nationalView?.feedbackUnread}/>
 
 
       {favoritesExpanded&&<section className="regie-expand"><div className="regie-panel-heading"><h3>⭐ MISS FAVORITES</h3><span>TOUR {tour}</span></div>
@@ -530,7 +523,6 @@ export default function Admin({ user, setUser }) {
 
 
 
-      <h2 className="regie-selection-heading">♛ SÉLECTION OFFICIELLE DES MISS</h2>
       {/* Sélection tour 1 & 2 */}
       {tour !== 3 && (
         <>
@@ -670,6 +662,9 @@ export default function Admin({ user, setUser }) {
           {resetFeedback&&<p role="status" style={{color:resetFeedback.startsWith("Attention")?"#ffb3b3":"#8fffc1"}}>{resetFeedback}</p>}
         </div>
       </details>
+
+      <AdminFeedback request={adminRequest} unread={nationalView?.feedbackUnread}/>
+      <div style={{display:"flex",justifyContent:"center",margin:"18px 0 24px"}}><button type="button" className="regie-logout" disabled={loggingOut} onClick={handleLogout}>↪ {loggingOut?"Déconnexion…":"Se déconnecter"}</button></div>
 
     </div>
   );

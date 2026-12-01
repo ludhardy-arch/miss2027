@@ -47,12 +47,12 @@ export default function TrafficPanel({request,registeredCount}){
  const nearCapacity=Number.isFinite(registeredCount)&&registeredCount>=900;
  const trafficAlert=nearCapacity||!!error||data?.archiveHealthy===false;
  return <>
-  <button type="button" className="regie-kpi regie-traffic-tile" aria-expanded={expanded} aria-controls="regie-traffic" data-regie-alert={trafficAlert?"true":undefined} title={error||(nearCapacity?registeredCount+" inscrits sur 1 000 : capacité proche":data?.archiveHealthy===false?"Historique indisponible":undefined)} onClick={()=>setExpanded(v=>!v)}>
+  <button type="button" className="regie-kpi regie-traffic-tile" aria-expanded={expanded} data-regie-side="left" aria-controls="regie-traffic" data-regie-alert={trafficAlert?"true":undefined} title={error||(nearCapacity?registeredCount+" inscrits sur 1 000 : capacité proche":data?.archiveHealthy===false?"Historique indisponible":undefined)} onClick={()=>setExpanded(v=>!v)}>
    <span className="regie-kpi-icon" aria-hidden="true">📈</span>
    <strong className="regie-service-count" style={{color:error?"#ffd48a":"#80f3b3"}}>{num(data?.active)} actif(s)</strong>
    <span>FRÉQUENTATION DU SITE {expanded?"⌃":"⌄"}</span>
   </button>
-  {expanded&&<div id="regie-traffic" className="regie-expand regie-kpi-detail regie-traffic-detail" style={{display:"grid",gap:12}}>
+  {expanded&&<div id="regie-traffic" className="regie-expand regie-kpi-detail regie-traffic-detail" data-regie-side="left" style={{display:"grid",gap:12}}>
    <div style={{display:"grid",gap:8,padding:12,border:"1px solid #55749e",borderRadius:10,background:"#162b4c"}}>
     <button type="button" aria-pressed={excluded} onClick={toggleExclusion} style={{padding:"10px 12px",border:"1px solid "+(excluded?"#80f3b3":"#7f9cc1"),borderRadius:9,background:excluded?"#155139":"#243f6a",color:"#fff",fontSize:13}}>{excluded?"✓ Ce navigateur est exclu · Réactiver":"Exclure ce navigateur des statistiques"}</button>
     <button type="button" disabled={resetBusy||!data?.archiveHealthy} onClick={()=>void resetTraffic()} style={{padding:"9px 12px",border:"1px solid #e996a6",borderRadius:9,background:"#663044",color:"#fff",fontSize:13}}>{resetBusy?"Remise à zéro…":"Remettre à zéro les statistiques"}</button>

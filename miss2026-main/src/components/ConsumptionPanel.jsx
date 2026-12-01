@@ -25,12 +25,12 @@ export default function ConsumptionPanel({stats:incomingStats,error}){
  const summaryAmount=validRate&&value?.total!=null?currency(value.total):"—";
  const budgetAlert=(validRate&&value?.level==="critical")||!!stats?.chatBudgetReached||!!incomingStats?.chatBudgetReached;
  return <>
-  <button type="button" className="regie-kpi" aria-expanded={expanded} aria-controls="regie-consumption" data-regie-alert={budgetAlert?"true":undefined} onClick={()=>setExpanded(x=>!x)}>
+  <button type="button" className="regie-kpi" aria-expanded={expanded} data-regie-side="right" aria-controls="regie-consumption" data-regie-alert={budgetAlert?"true":undefined} onClick={()=>setExpanded(x=>!x)}>
    <span className="regie-kpi-icon" aria-hidden="true">📊</span>
    <strong title={stale?"Dernière estimation disponible, données à confirmer":"Coût variable estimé"} aria-label={stale?"Dernière estimation disponible : "+summaryAmount:"Coût variable estimé : "+summaryAmount} style={{whiteSpace:"nowrap",color:stale||!validRate?color.unknown:accent,fontVariantNumeric:"tabular-nums"}}>{summaryAmount}</strong>
    <span>CONSOMMATION {expanded?"⌃":"⌄"}</span>
   </button>
-  <section id="regie-consumption" className="regie-expand regie-kpi-detail" aria-label="Consommation et budget" hidden={!expanded}>
+  <section id="regie-consumption" className="regie-expand regie-kpi-detail" data-regie-side="right" aria-label="Consommation et budget" hidden={!expanded}>
   {expanded&&<div style={{display:"grid",gap:12}}>
   <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",justifyContent:"space-between",gap:6}}>
    <h2 style={{margin:0,fontSize:17,color:"#e4f0ff"}}>📊 CONSOMMATION EN DIRECT</h2>
@@ -38,7 +38,6 @@ export default function ConsumptionPanel({stats:incomingStats,error}){
   </div>
   {!value?<p role="status">En attente des mesures du serveur…</p>:<>
    <div style={{textAlign:"center",padding:"9px 0"}}>
-    <div style={{fontSize:12,color:"#c4d9f9"}}>ESTIMATION VARIABLE · DEPUIS LE DÉMARRAGE</div>
     <strong style={{fontSize:38,color:accent,fontVariantNumeric:"tabular-nums"}}>{validRate?currency(value.total):"—"}</strong>
     <div style={{fontSize:12,color:accent}}>{validRate?levels[value.level]:"Taux de conversion invalide"}</div>
     <div role="meter" aria-label="Repère visuel de 20 euros" aria-valuemin={0} aria-valuemax={20} aria-valuenow={Math.min(20,value.total||0)} style={{height:8,marginTop:9,background:"#253a61",borderRadius:6,overflow:"hidden"}}><div style={{height:"100%",width:progress+"%",background:accent}}/></div>
@@ -62,9 +61,9 @@ export default function ConsumptionPanel({stats:incomingStats,error}){
      <span>Suivi cumulatif : {stats.usage?.ready&&stats.usage?.healthy?"actif":stats.usage?"indisponible":"non activé"}{stats.usage?.chatBytes>0?" · seuil chat "+volume(stats.usage.chatBytes):""}{stats.usage?.trendsBytes>0?" · seuil tendances "+volume(stats.usage.trendsBytes):""}</span>
      <label style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>Conversion budgétaire : 1 USD = <input aria-label="Euros pour un dollar" type="number" min="0.01" max="5" step="0.01" value={rate} onChange={updateRate} style={{width:80,padding:6,color:"#fff",background:"#18294c",border:"1px solid #649ad5",borderRadius:6}}/> €</label>
      <small>Tarifs de dépassement : Firebase 1 USD/Go, Render 0,15 USD/Go. Conversion par défaut : 1 USD = 1 € (hypothèse modifiable, pas le taux de change réel). Les repères 5, 10 et 20 € sont visuels, pas des coupures automatiques.</small>
+     <small style={{color:"#d1def3",lineHeight:1.4}}>Estimation partielle hors franchises, taxes, abonnements, stockage, trafic statique (photos), accès Firebase directs et frais réseau non mesurés. Les compteurs de session repartent à zéro au redémarrage. Ce n'est ni la facture réelle ni un plafond garanti.</small>
     </div>
    </details>
-   <small style={{color:"#d1def3",lineHeight:1.4}}>Estimation partielle hors franchises, taxes, abonnements, stockage, trafic statique (photos), accès Firebase directs et frais réseau non mesurés. Les compteurs de session repartent à zéro au redémarrage. Ce n'est ni la facture réelle ni un plafond garanti.</small>
   </>}
   </div>}
  </section>

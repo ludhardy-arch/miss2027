@@ -54,11 +54,8 @@ export default function TrafficPanel({request,registeredCount}){
   </button>
   {expanded&&<div id="regie-traffic" className="regie-expand regie-kpi-detail regie-traffic-detail" style={{display:"grid",gap:12}}>
    <div style={{display:"grid",gap:8,padding:12,border:"1px solid #55749e",borderRadius:10,background:"#162b4c"}}>
-    <strong style={{fontSize:14}}>Mes propres visites</strong>
     <button type="button" aria-pressed={excluded} onClick={toggleExclusion} style={{padding:"10px 12px",border:"1px solid "+(excluded?"#80f3b3":"#7f9cc1"),borderRadius:9,background:excluded?"#155139":"#243f6a",color:"#fff",fontSize:13}}>{excluded?"✓ Ce navigateur est exclu · Réactiver":"Exclure ce navigateur des statistiques"}</button>
-    <small style={{color:"#c4d5ef",lineHeight:1.45}}>À activer une fois sur chacun de tes navigateurs. Les visites déjà enregistrées ne sont pas modifiées.</small>
     <button type="button" disabled={resetBusy||!data?.archiveHealthy} onClick={()=>void resetTraffic()} style={{padding:"9px 12px",border:"1px solid #e996a6",borderRadius:9,background:"#663044",color:"#fff",fontSize:13}}>{resetBusy?"Remise à zéro…":"Remettre à zéro les statistiques"}</button>
-    <small style={{color:"#c4d5ef"}}>Efface l’historique des visites de tous les visiteurs, sans toucher au jeu. Les onglets encore actifs restent visibles.</small>
     {actionNotice&&<p role="status" style={{margin:0,fontSize:13,color:"#ffe1a0"}}>{actionNotice}</p>}
    </div>
    {nearCapacity&&<p role="status" style={{margin:0,color:"#ffb5b5",fontWeight:800}}>{registeredCount} inscrits sur 1 000 : capacité proche.</p>}
@@ -76,7 +73,7 @@ export default function TrafficPanel({request,registeredCount}){
     <div style={{display:"flex",justifyContent:"space-between",fontSize:11,color:"#bcd0ed"}}><span>{period==="7j"?full(points[0]?.t):time(points[0]?.t)}</span><span>{period==="7j"?full(points.at(-1)?.t):time(points.at(-1)?.t)}</span></div>
    </div><div style={{background:"#233b5c",padding:10,borderRadius:9,fontSize:13}}>{chosen?full(chosen.t)+" : "+num(chosen.value)+" visite(s)":peak?.value>0?"Pic : "+num(peak.value)+" visite(s) · "+full(peak.t):"Aucune visite enregistrée sur cette période."}</div>
    {!data.archiveHealthy&&<small style={{color:"#ffd48a"}}>Historique temporairement indisponible : sauvegarde à confirmer.</small>}
-   <small style={{color:"#bcd0ed",lineHeight:1.5}}>Mesure depuis le {full(data.startedAt)} · Mise à jour {time(data.sampledAt)} (heure française). Les visites correspondent à des ouvertures de page, pas à des personnes uniques. La régie est exclue. Les onglets actifs sont une estimation ; les robots et visiteurs refusant la mesure peuvent modifier les chiffres.</small></>}
+   </>}
   </div>}
  </>;
 }

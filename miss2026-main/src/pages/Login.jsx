@@ -492,7 +492,7 @@ export default function Login({ setUser }) {
         <img className="single-crown-original" src="/images/couronne-prestige.svg" alt="" aria-hidden="true" />
         <h1 style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontSize: "clamp(34px, 9vw, 49px)", fontWeight: 500, lineHeight: 1.08, letterSpacing: "-.02em", margin: "14px 0 0", color: "#f9e4be", textShadow: "0 2px 22px rgba(238,187,100,.25)" }}>MISS FRANCE <span style={{ display: "block", fontSize: "1.25em", letterSpacing: ".05em" }}>2027</span></h1>
         <div style={{ width: 76, height: 1, margin: "20px auto", background: "linear-gradient(90deg,transparent,#e9c487,transparent)" }} />
-        <p style={{ margin: "0 auto", maxWidth: 330, fontFamily: "Georgia, 'Times New Roman', serif", fontStyle: "italic", fontSize: "clamp(21px, 5.5vw, 27px)", lineHeight: 1.35, color: "#fff9ee" }}>Réunis tes amis, <span style={{ color: "#f2c784" }}>à vos pronostics !</span></p>
+        <p style={{ margin: "0 auto", maxWidth: 330, fontFamily: "Georgia, 'Times New Roman', serif", fontStyle: "italic", fontSize: "clamp(21px, 5.5vw, 27px)", lineHeight: 1.35, color: "#fff9ee" }}>Réunis tes amis !!!<span style={{ color: "#f2c784", display: "block" }}>À vos pronostics...</span></p>
       </header>
       <div style={{width:"min(100%,600px)",margin:"0 auto 16px"}}>
         <RulesToggle open={showRules} controls="howto-rules" onToggle={()=>setShowRules(open=>!open)}>Comment jouer ?</RulesToggle>

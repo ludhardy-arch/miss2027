@@ -1,7 +1,7 @@
 import {invitationDigest,openInvitation} from "./invitationCard.mjs";
 import {invitationView} from "./management.mjs";
 const ORIGIN="https://miss2027.onrender.com";
-const IMAGE=ORIGIN+"/images/invitation-link-preview-v1.png";
+const IMAGE=ORIGIN+"/images/invitation-groupe-v2.png";
 export const previewToken=path=>/^\/invitation\/v3\/([a-f0-9]{64})$/.exec(path)?.[1]||null;
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
 export function previewDetails(root,key,token){
@@ -29,6 +29,6 @@ export function previewPage(token,details=null){
 <meta property="og:image:alt" content="Invitation Miss France 2027">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${title}"><meta name="twitter:image" content="${IMAGE}">
 <style>body{font:17px system-ui,sans-serif;background:#0a1533;color:white;text-align:center;margin:0;padding:24px}main{max-width:600px;margin:5vh auto}img{display:block;width:100%;border-radius:14px}a{display:block;padding:16px;margin-top:20px;border-radius:12px;background:#006f42;color:white;text-decoration:none;font-weight:700}</style>
-</head><body><main><img src="${IMAGE}" alt="Invitation Miss France 2027"><p>Ouverture de ton invitation…</p><a id="open" href="${target}">JE REJOINS MES AMIS</a></main>
+</head><body><main><img src="${IMAGE}" alt="Invitation Miss France 2027"><p>Ouverture de ton invitation…</p><a id="open" href="${target}">ACCÉDER AU GROUPE</a></main>
 <script>location.replace(document.getElementById("open").href);</script></body></html>`;
 }

@@ -24,7 +24,7 @@ test("preview page redirects only to original group route",()=>{
 });
 test("public preview is generic and references a real PNG",()=>{
  assert.match(html,/property="og:image" content="https:\/\/miss2027\.onrender\.com\/images\/invitation-link-preview-v1\.png"/);
- const png=readFileSync(new URL("../../public/images/invitation-link-preview-v1.png",import.meta.url));
+ const png=readFileSync(new URL("../../public/images/invitation-groupe-v2.png",import.meta.url));
  assert.equal(png.readUInt32BE(16),480);
  assert.equal(png.readUInt32BE(20),252);
  assert.ok(!html.includes(token));
@@ -59,6 +59,6 @@ test("public sharing points only to the normal homepage and has generic social m
  assert.equal(new URL(publicFacebookShareUrl()).searchParams.get("u"),PUBLIC_INVITATION_URL);
  const page=readFileSync(new URL("../../index.html",import.meta.url),"utf8");
  assert.ok(page.includes('property="og:url" content="'+PUBLIC_INVITATION_URL+'"'));
- assert.ok(page.includes('property="og:image" content="'+origin+'/images/invitation-link-preview-v1.png"'));
+ assert.ok(page.includes('property="og:image" content="'+origin+'/images/invitation-jeu-v2.png"'));
  assert.ok(!page.includes("?invite="));assert.ok(!page.includes("?regie="));
 });

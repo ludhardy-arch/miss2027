@@ -31,12 +31,13 @@ export default function PublicInvitation(){
      <BackNav label="Retour" onBack={close} embedded/>
      <div className="miss-invite-card">
        <div className="miss-invite-crown"><img src="/images/couronne-prestige.svg" alt=""/></div>
-       <div className="miss-invite-kicker">INVITATION À JOUER</div>
+       <div className="miss-invite-kicker">INVITATION À LA SOIRÉE</div>
        <h2>MISS FRANCE 2027</h2>
-       <p className="public-invitation-tagline">Réunis tes amis !!!<br/>À vos pronostics...</p>
+       
        <div className="miss-invite-date">Samedi 12 décembre à 21 h</div>
        <div className="miss-invite-opening">Ouverture du jeu à 20 h 40</div>
        <div className="miss-invite-goldline"><i/></div>
+       <p className="public-invitation-tagline">Que le meilleur pronostic gagne !</p>
        <p>Joue seul, entre amis ou en famille !</p>
        <p className="miss-invite-hint">Invitation générale · aucun groupe imposé, aucun mot de passe.</p>
      </div>
